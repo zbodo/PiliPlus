@@ -15,9 +15,12 @@ import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/ios/reserved_regions.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -80,6 +83,24 @@ class _MainAppState extends PopScopeState<MainApp>
       _mainController.useBottomNav = MediaQuery.isPortraitOf(context);
     }
     _mainController.dockRight = _dockRight;
+    _refreshCameraRects();
+  }
+
+  /// iPhone Duo 屏下摄像头区域；其他设备恒为空。
+  List<Rect> _cameraRects = const [];
+
+  void _refreshCameraRects() {
+    if (!Platform.isIOS || !_mainController.floatingNavBar) return;
+    // 区域信息在布局之后才会更新，所以等帧结束后读一次，稍后再补读一次。
+    Future<void> read() async {
+      final rects = await ReservedRegions.occlusions(scale: Pref.uiScale);
+      if (mounted && !listEquals(rects, _cameraRects)) {
+        setState(() => _cameraRects = rects);
+      }
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => read());
+    Future.delayed(const Duration(milliseconds: 400), read);
   }
 
   @override
@@ -168,24 +189,22 @@ class _MainAppState extends PopScopeState<MainApp>
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
       if (_dockRight) {
-        bottomNav = Padding(
-          padding: .only(bottom: 8 + _padding.bottom),
-          child: Obx(
-            () => FloatingNavigationBar(
-              direction: .vertical,
-              width: math.min(68.0, _padding.right - 8),
-              onDestinationSelected: _mainController.setIndex,
-              selectedIndex: _mainController.selectedIndex.value,
-              destinations: _mainController.navigationBars
-                  .map(
-                    (e) => FloatingNavigationDestination(
-                      label: e.label,
-                      icon: _buildIcon(type: e),
-                      selectedIcon: _buildIcon(type: e, selected: true),
-                    ),
-                  )
-                  .toList(),
-            ),
+        // 下边距由 MainLayout 的 dockBottomInset 提供，这样避让摄像头时能精确计算。
+        bottomNav = Obx(
+          () => FloatingNavigationBar(
+            direction: .vertical,
+            width: math.min(68.0, _padding.right - 8),
+            onDestinationSelected: _mainController.setIndex,
+            selectedIndex: _mainController.selectedIndex.value,
+            destinations: _mainController.navigationBars
+                .map(
+                  (e) => FloatingNavigationDestination(
+                    label: e.label,
+                    icon: _buildIcon(type: e),
+                    selectedIcon: _buildIcon(type: e, selected: true),
+                  ),
+                )
+                .toList(),
           ),
         );
         // 停靠在右侧后不再覆盖内容，不需要随滚动隐藏。
@@ -417,6 +436,8 @@ class _MainAppState extends PopScopeState<MainApp>
         bottomNav: bottomNav,
         dockBottomNavRight: _dockRight,
         rightInset: _padding.right,
+        dockBottomInset: 8 + _padding.bottom,
+        avoidRects: _dockRight ? _cameraRects : const [],
         body: Padding(padding: padding, child: child),
       ),
     );

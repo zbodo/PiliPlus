@@ -1,6 +1,10 @@
 // ignore_for_file: prefer_initializing_formals
 
 import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
+
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +19,8 @@ class MainLayout
     required this.body,
     this.dockBottomNavRight = false,
     this.rightInset = 0.0,
+    this.dockBottomInset = 0.0,
+    this.avoidRects = const [],
   });
 
   final Widget? sideBar;
@@ -26,6 +32,13 @@ class MainLayout
   /// 其下方的空位留给导航栏。有无 [sideBar] 都生效。
   final bool dockBottomNavRight;
   final double rightInset;
+
+  /// 停靠时导航栏离底边的距离（原来悬浮栏自己带的下边距）。
+  final double dockBottomInset;
+
+  /// 停靠时导航栏要避开的区域（如 iPhone Duo 的屏下摄像头），
+  /// 坐标与本组件同一坐标系。与导航栏重叠时导航栏整体上移。
+  final List<Rect> avoidRects;
 
   @override
   Iterable<MainType> get slots => MainType.values;
@@ -44,6 +57,8 @@ class MainLayout
     return _RenderMainLayout(
       dockBottomNavRight: dockBottomNavRight,
       rightInset: rightInset,
+      dockBottomInset: dockBottomInset,
+      avoidRects: avoidRects,
     );
   }
 
@@ -54,7 +69,9 @@ class MainLayout
   ) {
     (renderObject as _RenderMainLayout)
       ..dockBottomNavRight = dockBottomNavRight
-      ..rightInset = rightInset;
+      ..rightInset = rightInset
+      ..dockBottomInset = dockBottomInset
+      ..avoidRects = avoidRects;
   }
 }
 
@@ -65,8 +82,26 @@ class _RenderMainLayout extends RenderBox
   _RenderMainLayout({
     required bool dockBottomNavRight,
     required double rightInset,
+    required double dockBottomInset,
+    required List<Rect> avoidRects,
   }) : _dockBottomNavRight = dockBottomNavRight,
-       _rightInset = rightInset;
+       _rightInset = rightInset,
+       _dockBottomInset = dockBottomInset,
+       _avoidRects = avoidRects;
+
+  double _dockBottomInset;
+  set dockBottomInset(double value) {
+    if (_dockBottomInset == value) return;
+    _dockBottomInset = value;
+    markNeedsLayout();
+  }
+
+  List<Rect> _avoidRects;
+  set avoidRects(List<Rect> value) {
+    if (listEquals(_avoidRects, value)) return;
+    _avoidRects = value;
+    markNeedsLayout();
+  }
 
   bool _dockBottomNavRight;
   set dockBottomNavRight(bool value) {
@@ -104,15 +139,27 @@ class _RenderMainLayout extends RenderBox
         bottomNav,
         constraints.loosen(),
       );
-      setOffset(
-        bottomNav,
-        Offset(
+      final x =
           constraints.maxWidth -
-              _rightInset +
-              (_rightInset - navSize.width) / 2,
-          constraints.maxHeight - navSize.height,
-        ),
-      );
+          _rightInset +
+          (_rightInset - navSize.width) / 2;
+      var y = constraints.maxHeight - _dockBottomInset - navSize.height;
+      // 避让：与下半屏的区域重叠就把导航栏顶到该区域上方。
+      // 多个区域时多扫几轮，保证上移后不会又压到另一个。
+      const gap = 8.0;
+      for (var i = 0; i <= _avoidRects.length; i++) {
+        var moved = false;
+        for (final r in _avoidRects) {
+          if (r.center.dy <= constraints.maxHeight / 2) continue;
+          final nav = Rect.fromLTWH(x, y, navSize.width, navSize.height);
+          if (nav.overlaps(r.inflate(gap))) {
+            y = math.max(0.0, r.top - gap - navSize.height);
+            moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+      setOffset(bottomNav, Offset(x, y));
     }
 
     final sideBar = this.sideBar;
