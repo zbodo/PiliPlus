@@ -118,7 +118,8 @@ abstract final class PiliScheme {
     final String path = uri.path;
 
     switch (scheme) {
-      case 'bilibili':
+      // piliplus:// 与 bilibili:// 完全等价，共用同一套 host/path 识别
+      case 'bilibili' || 'piliplus':
         switch (host) {
           case 'root':
             Get.key.currentState!.popUntil(
