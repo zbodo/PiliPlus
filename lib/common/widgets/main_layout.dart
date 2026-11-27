@@ -4,7 +4,7 @@ import 'package:PiliPlus/common/widgets/slotted_layout_helper.dart';
 
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show clampDouble, listEquals;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/rendering.dart' show ChildLayoutHelper;
 import 'package:material_ui/material_ui.dart';
 
@@ -19,7 +19,6 @@ class MainLayout
     required this.body,
     this.dockBottomNavRight = false,
     this.rightInset = 0.0,
-    this.dockTopInset = 0.0,
     this.dockBottomInset = 0.0,
     this.avoidRects = const [],
   });
@@ -34,9 +33,7 @@ class MainLayout
   final bool dockBottomNavRight;
   final double rightInset;
 
-  /// 停靠时导航栏可用区域的上下边距（通常是上下安全区加一点留白），
-  /// 导航栏在 [dockTopInset, 高度 - dockBottomInset] 之间垂直居中。
-  final double dockTopInset;
+  /// 停靠时导航栏离底边的距离（原来悬浮栏自己带的下边距）。
   final double dockBottomInset;
 
   /// 停靠时导航栏要避开的区域（如 iPhone Duo 的屏下摄像头），
@@ -60,7 +57,6 @@ class MainLayout
     return _RenderMainLayout(
       dockBottomNavRight: dockBottomNavRight,
       rightInset: rightInset,
-      dockTopInset: dockTopInset,
       dockBottomInset: dockBottomInset,
       avoidRects: avoidRects,
     );
@@ -74,7 +70,6 @@ class MainLayout
     (renderObject as _RenderMainLayout)
       ..dockBottomNavRight = dockBottomNavRight
       ..rightInset = rightInset
-      ..dockTopInset = dockTopInset
       ..dockBottomInset = dockBottomInset
       ..avoidRects = avoidRects;
   }
@@ -87,21 +82,12 @@ class _RenderMainLayout extends RenderBox
   _RenderMainLayout({
     required bool dockBottomNavRight,
     required double rightInset,
-    required double dockTopInset,
     required double dockBottomInset,
     required List<Rect> avoidRects,
   }) : _dockBottomNavRight = dockBottomNavRight,
        _rightInset = rightInset,
-       _dockTopInset = dockTopInset,
        _dockBottomInset = dockBottomInset,
        _avoidRects = avoidRects;
-
-  double _dockTopInset;
-  set dockTopInset(double value) {
-    if (_dockTopInset == value) return;
-    _dockTopInset = value;
-    markNeedsLayout();
-  }
 
   double _dockBottomInset;
   set dockBottomInset(double value) {
@@ -157,34 +143,19 @@ class _RenderMainLayout extends RenderBox
           constraints.maxWidth -
           _rightInset +
           (_rightInset - navSize.width) / 2;
-      // 在上下安全区之间垂直居中。
-      final minY = _dockTopInset;
-      final maxY = math.max(
-        minY,
-        constraints.maxHeight - _dockBottomInset - navSize.height,
-      );
-      var y = math.min(
-        maxY,
-        math.max(minY, (minY + maxY) / 2),
-      );
-      // 避让：与区域重叠时优先上移到区域上方；上方放不下就移到区域下方。
-      // 多个区域时多扫几轮，保证移动后不会又压到另一个。
+      var y = constraints.maxHeight - _dockBottomInset - navSize.height;
+      // 避让：与下半屏的区域重叠就把导航栏顶到该区域上方。
+      // 多个区域时多扫几轮，保证上移后不会又压到另一个。
       const gap = 8.0;
       for (var i = 0; i <= _avoidRects.length; i++) {
         var moved = false;
         for (final r in _avoidRects) {
+          if (r.center.dy <= constraints.maxHeight / 2) continue;
           final nav = Rect.fromLTWH(x, y, navSize.width, navSize.height);
-          if (!nav.overlaps(r.inflate(gap))) continue;
-          final above = r.top - gap - navSize.height;
-          final below = r.bottom + gap;
-          if (above >= minY) {
-            y = above;
-          } else if (below <= maxY) {
-            y = below;
-          } else {
-            y = clampDouble(above, 0.0, maxY);
+          if (nav.overlaps(r.inflate(gap))) {
+            y = math.max(0.0, r.top - gap - navSize.height);
+            moved = true;
           }
-          moved = true;
         }
         if (!moved) break;
       }
