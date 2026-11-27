@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
@@ -21,6 +22,10 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
+
+/// 判定为 iPhone Duo 右侧系统区域所需的最小 `viewPadding.right`。
+/// 实测外屏为 84；普通 iPhone 横屏的刘海侧约 59 且两侧对称。
+const double _kDockMinInset = 72.0;
 
 class MainApp extends StatefulWidget {
   const MainApp({super.key});
@@ -148,10 +153,43 @@ class _MainAppState extends PopScopeState<MainApp>
     }
   }
 
+  /// iPhone Duo（外屏，以及内屏横屏）：系统控件占据右侧安全区，且只占右边。
+  /// 开启悬浮底栏时，把导航 tab 竖排放进这条系统区域的下半部分。
+  /// 普通 iPhone 横屏两侧安全区对称（左侧也非零），不会命中。
+  bool get _dockRight =>
+      Platform.isIOS &&
+      _mainController.floatingNavBar &&
+      _mainController.navigationBars.length > 1 &&
+      _padding.right >= _kDockMinInset &&
+      _padding.left < 8;
+
   Widget? get _bottomNav {
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
-      if (_mainController.floatingNavBar) {
+      if (_dockRight) {
+        bottomNav = Padding(
+          padding: .only(bottom: 8 + _padding.bottom),
+          child: Obx(
+            () => FloatingNavigationBar(
+              direction: .vertical,
+              width: math.min(68.0, _padding.right - 8),
+              onDestinationSelected: _mainController.setIndex,
+              selectedIndex: _mainController.selectedIndex.value,
+              destinations: _mainController.navigationBars
+                  .map(
+                    (e) => FloatingNavigationDestination(
+                      label: e.label,
+                      icon: _buildIcon(type: e),
+                      selectedIcon: _buildIcon(type: e, selected: true),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        );
+        // 停靠在右侧后不再覆盖内容，不需要随滚动隐藏。
+        return bottomNav;
+      } else if (_mainController.floatingNavBar) {
         bottomNav = Obx(
           () => FloatingNavigationBar(
             onDestinationSelected: _mainController.setIndex,
@@ -234,7 +272,17 @@ class _MainAppState extends PopScopeState<MainApp>
     return bottomNav;
   }
 
+  Widget _userOnlySideBar() {
+    return Container(
+      width: 80,
+      margin: .only(top: 12 + _padding.top, left: _padding.left),
+      child: userAndSearchVertical(),
+    );
+  }
+
   Widget _sideBar() {
+    // 导航 tab 已停靠到右侧，左侧只留头像、消息、搜索。
+    if (_dockRight) return _userOnlySideBar();
     if (_mainController.navigationBars.length > 1) {
       if (MediaQuery.isTabletOf(context) && _mainController.optTabletNav) {
         return Padding(
@@ -307,11 +355,7 @@ class _MainAppState extends PopScopeState<MainApp>
         ),
       );
     }
-    return Container(
-      width: 80,
-      margin: .only(top: 12 + _padding.top, left: _padding.left),
-      child: userAndSearchVertical(),
-    );
+    return _userOnlySideBar();
   }
 
   @override
@@ -357,12 +401,15 @@ class _MainAppState extends PopScopeState<MainApp>
         child: _sideBar(),
       );
       padding = .only(top: _padding.top, right: _padding.right);
+      if (_dockRight) bottomNav = _bottomNav;
     }
 
     child = Material(
       child: MainLayout(
         sideBar: sideBar,
         bottomNav: bottomNav,
+        dockBottomNavRight: _dockRight,
+        rightInset: _padding.right,
         body: Padding(padding: padding, child: child),
       ),
     );

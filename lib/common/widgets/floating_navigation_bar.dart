@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'dart:ui' show DisplayFeature, DisplayFeatureType, Rect;
-
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -39,6 +37,8 @@ class FloatingNavigationBar extends StatelessWidget {
     this.labelTextStyle,
     this.labelPadding,
     this.bottomPadding = 8.0,
+    this.direction = Axis.horizontal,
+    this.width = 68.0,
   }) : assert(destinations.length >= 2),
        assert(0 <= selectedIndex && selectedIndex < destinations.length);
 
@@ -58,6 +58,13 @@ class FloatingNavigationBar extends StatelessWidget {
   final EdgeInsetsGeometry? labelPadding;
   final double bottomPadding;
 
+  /// [Axis.vertical] 时竖向排列，用于放进 iPhone Duo 侧边的系统区域。
+  /// 竖向时不处理安全区，由调用方定位。
+  final Axis direction;
+
+  /// 竖向时整条栏的宽度。
+  final double width;
+
   VoidCallback _handleTap(int index) {
     return onDestinationSelected != null
         ? () => onDestinationSelected!(index)
@@ -74,11 +81,46 @@ class FloatingNavigationBar extends StatelessWidget {
         navigationBarTheme.labelBehavior ??
         defaults.labelBehavior!;
 
-    final padding = MediaQuery.viewPaddingOf(context);
+    final isVertical = direction == Axis.vertical;
+    final indicatorSize = isVertical
+        ? Size(width - 2 * _kIndicatorPaddingInt, _kIndicatorHeight)
+        : const Size(_kIndicatorWidth, _kIndicatorHeight);
+    final borderRadius = isVertical
+        ? BorderRadius.all(.circular(width / 2))
+        : _kBorderRadius;
+
+    final children = <Widget>[
+      for (int i = 0; i < destinations.length; i++)
+        Expanded(
+          child: _SelectableAnimatedBuilder(
+            duration: animationDuration,
+            isSelected: i == selectedIndex,
+            builder: (context, animation) {
+              return _NavigationDestinationInfo(
+                index: i,
+                selectedIndex: selectedIndex,
+                totalNumberOfDestinations: destinations.length,
+                selectedAnimation: animation,
+                labelBehavior: effectiveLabelBehavior,
+                indicatorColor: indicatorColor,
+                indicatorShape: indicatorShape,
+                indicatorSize: indicatorSize,
+                overlayColor: overlayColor,
+                onTap: _handleTap(i),
+                labelTextStyle: labelTextStyle,
+                labelPadding: labelPadding,
+                child: destinations[i],
+              );
+            },
+          ),
+        ),
+    ];
 
     final bar = SizedBox(
-      height: _kNavigationHeight,
-      width: destinations.length * _kIndicatorWidth,
+      height: isVertical
+          ? destinations.length * _kIndicatorHeight + 2 * _kIndicatorPaddingInt
+          : _kNavigationHeight,
+      width: isVertical ? width : destinations.length * _kIndicatorWidth,
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: ElevationOverlay.applySurfaceTint(
@@ -92,67 +134,23 @@ class FloatingNavigationBar extends StatelessWidget {
           ),
           shape: RoundedSuperellipseBorder(
             side: defaults.borderSide,
-            borderRadius: _kBorderRadius,
+            borderRadius: borderRadius,
           ),
         ),
         child: Padding(
           padding: _kIndicatorPadding,
-          child: Row(
-            crossAxisAlignment: .stretch,
-            children: <Widget>[
-              for (int i = 0; i < destinations.length; i++)
-                Expanded(
-                  child: _SelectableAnimatedBuilder(
-                    duration: animationDuration,
-                    isSelected: i == selectedIndex,
-                    builder: (context, animation) {
-                      return _NavigationDestinationInfo(
-                        index: i,
-                        selectedIndex: selectedIndex,
-                        totalNumberOfDestinations: destinations.length,
-                        selectedAnimation: animation,
-                        labelBehavior: effectiveLabelBehavior,
-                        indicatorColor: indicatorColor,
-                        indicatorShape: indicatorShape,
-                        overlayColor: overlayColor,
-                        onTap: _handleTap(i),
-                        labelTextStyle: labelTextStyle,
-                        labelPadding: labelPadding,
-                        child: destinations[i],
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
+          child: isVertical
+              ? Column(crossAxisAlignment: .stretch, children: children)
+              : Row(crossAxisAlignment: .stretch, children: children),
         ),
       ),
     );
 
-    // iPhone Duo 半折叠时，居中的悬浮栏会压在折痕上。
-    // 有竖向折痕信息时，改为在较宽的一侧屏幕内居中。
-    // 折痕信息来自 MediaQuery.displayFeatures（iOS 上需 Flutter 填充该字段，
-    // 未填充时为空，行为与原来一致）。
-    final fold = _verticalFold(MediaQuery.displayFeaturesOf(context));
-    if (fold != null) {
-      final width = MediaQuery.sizeOf(context).width;
-      final leftWidth = fold.left;
-      final rightWidth = width - fold.right;
-      final useRight = rightWidth > leftWidth;
-      // 左侧屏只受左安全区影响，右侧屏只受右安全区影响。
-      return SizedBox(
-        width: double.infinity,
-        child: Padding(
-          padding: .only(
-            left: useRight ? fold.right : padding.left,
-            right: useRight ? padding.right : width - fold.left,
-            bottom: bottomPadding + padding.bottom,
-          ),
-          child: Center(heightFactor: 1, child: bar),
-        ),
-      );
+    if (isVertical) {
+      return bar;
     }
 
+    final padding = MediaQuery.viewPaddingOf(context);
     return Padding(
       padding: .fromLTRB(
         padding.left,
@@ -163,18 +161,6 @@ class FloatingNavigationBar extends StatelessWidget {
       child: bar,
     );
   }
-}
-
-/// 取竖向（把屏幕分成左右两半）的折痕/铰链区域。
-Rect? _verticalFold(List<DisplayFeature> features) {
-  for (final f in features) {
-    if ((f.type == DisplayFeatureType.fold ||
-            f.type == DisplayFeatureType.hinge) &&
-        f.bounds.height > f.bounds.width) {
-      return f.bounds;
-    }
-  }
-  return null;
 }
 
 class FloatingNavigationDestination extends StatelessWidget {
@@ -214,6 +200,8 @@ class FloatingNavigationDestination extends StatelessWidget {
       children: [
         NavigationIndicator(
           animation: animation,
+          width: info.indicatorSize.width,
+          height: info.indicatorSize.height,
           color:
               info.indicatorColor ??
               navigationBarTheme.indicatorColor ??
@@ -349,6 +337,7 @@ class _NavigationDestinationInfo extends InheritedWidget {
     required this.labelBehavior,
     required this.indicatorColor,
     required this.indicatorShape,
+    required this.indicatorSize,
     required this.overlayColor,
     required this.onTap,
     this.labelTextStyle,
@@ -369,6 +358,8 @@ class _NavigationDestinationInfo extends InheritedWidget {
   final Color? indicatorColor;
 
   final ShapeBorder? indicatorShape;
+
+  final Size indicatorSize;
 
   final WidgetStateProperty<Color?>? overlayColor;
 
@@ -395,6 +386,7 @@ class _NavigationDestinationInfo extends InheritedWidget {
         totalNumberOfDestinations != oldWidget.totalNumberOfDestinations ||
         selectedAnimation != oldWidget.selectedAnimation ||
         labelBehavior != oldWidget.labelBehavior ||
+        indicatorSize != oldWidget.indicatorSize ||
         onTap != oldWidget.onTap;
   }
 }
@@ -452,10 +444,7 @@ class NavigationIndicator extends StatelessWidget {
                     shape: _kNavigationShape,
                     color: color ?? Theme.of(context).colorScheme.secondary,
                   ),
-                  child: const SizedBox(
-                    width: _kIndicatorWidth,
-                    height: _kIndicatorHeight,
-                  ),
+                  child: SizedBox(width: width, height: height),
                 ),
               );
             },
