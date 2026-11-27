@@ -1683,8 +1683,13 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         if (!isLive)
           Positioned(
             bottom: -2.2,
-            left: 0,
-            right: 0,
+            // 全屏时进度条两端会落在屏幕圆角里，和控制栏一样避让左右安全区。
+            left: isFullScreen && !plPlayerController.removeSafeArea
+                ? MediaQuery.viewPaddingOf(context).left
+                : 0,
+            right: isFullScreen && !plPlayerController.removeSafeArea
+                ? MediaQuery.viewPaddingOf(context).right
+                : 0,
             child: Obx(
               () {
                 final showControls = plPlayerController.showControls.value;
