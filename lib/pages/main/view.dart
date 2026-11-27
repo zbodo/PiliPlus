@@ -79,6 +79,7 @@ class _MainAppState extends PopScopeState<MainApp>
     if (!_mainController.useSideBar) {
       _mainController.useBottomNav = MediaQuery.isPortraitOf(context);
     }
+    _mainController.dockRight = _dockRight;
   }
 
   @override
@@ -281,8 +282,6 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   Widget _sideBar() {
-    // 导航 tab 已停靠到右侧，左侧只留头像、消息、搜索。
-    if (_dockRight) return _userOnlySideBar();
     if (_mainController.navigationBars.length > 1) {
       if (MediaQuery.isTabletOf(context) && _mainController.optTabletNav) {
         return Padding(
@@ -379,7 +378,16 @@ class _MainAppState extends PopScopeState<MainApp>
     Widget? sideBar;
     Widget? bottomNav;
     final EdgeInsets padding;
-    if (_mainController.useBottomNav) {
+    if (_dockRight && !_mainController.useBottomNav) {
+      // 横屏停靠：不要左侧栏。导航 tab 在右侧系统区域，
+      // 头像/消息/搜索由首页放在标签栏左侧。
+      bottomNav = _bottomNav;
+      padding = .only(
+        top: _padding.top,
+        left: _padding.left,
+        right: _padding.right,
+      );
+    } else if (_mainController.useBottomNav) {
       bottomNav = _bottomNav;
       if (bottomNav != null) {
         bottomNav = MediaQuery.removePadding(
@@ -401,7 +409,6 @@ class _MainAppState extends PopScopeState<MainApp>
         child: _sideBar(),
       );
       padding = .only(top: _padding.top, right: _padding.right);
-      if (_dockRight) bottomNav = _bottomNav;
     }
 
     child = Material(

@@ -37,6 +37,10 @@ class MainController extends GetxController
   late final bool hideBottomBar;
   late final barHideType = Pref.barHideType;
   bool useBottomNav = true;
+
+  /// iPhone Duo：悬浮底栏的导航 tab 停靠在右侧系统区域（由 MainApp 维护）。
+  /// 为 true 且横屏时没有左侧栏，头像/消息/搜索改放在首页标签栏左侧。
+  bool dockRight = false;
   late dynamic controller;
   final RxInt selectedIndex = 0.obs;
 

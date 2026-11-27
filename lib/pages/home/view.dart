@@ -74,6 +74,22 @@ class _HomePageState extends CommonPageState<HomePage>
     } else {
       tabBar = const SizedBox(height: 6);
     }
+    // iPhone Duo 横屏 + 悬浮底栏：没有左侧栏，用户区放在标签栏左侧。
+    if (_mainController.dockRight && !MediaQuery.isPortraitOf(context)) {
+      tabBar = Row(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 4, 0),
+            child: userAndSearchHorizontal(),
+          ),
+          Expanded(
+            child: _homeController.tabs.length > 1
+                ? tabBar
+                : const SizedBox(height: 46),
+          ),
+        ],
+      );
+    }
     return Column(
       children: [
         if (!_mainController.useSideBar && MediaQuery.isPortraitOf(context))
@@ -88,6 +104,27 @@ class _HomePageState extends CommonPageState<HomePage>
           ),
         ),
       ],
+    );
+  }
+
+  Widget userAndSearchHorizontal() {
+    return SizedBox(
+      height: 42,
+      child: Row(
+        children: [
+          userAvatar(
+            colorScheme: _colorScheme,
+            mainController: _mainController,
+          ),
+          const SizedBox(width: 4),
+          msgBadge(_mainController),
+          IconButton(
+            tooltip: '搜索',
+            icon: const Icon(Icons.search_outlined, semanticLabel: '搜索'),
+            onPressed: () => Get.toNamed('/search'),
+          ),
+        ],
+      ),
     );
   }
 
