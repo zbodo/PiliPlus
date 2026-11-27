@@ -193,7 +193,7 @@ class _MainAppState extends PopScopeState<MainApp>
         bottomNav = Obx(
           () => FloatingNavigationBar(
             direction: .vertical,
-            width: math.min(68.0, _padding.right - 8),
+            width: math.min(54.0, _padding.right - 8),
             onDestinationSelected: _mainController.setIndex,
             selectedIndex: _mainController.selectedIndex.value,
             destinations: _mainController.navigationBars

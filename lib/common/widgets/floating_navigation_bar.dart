@@ -10,6 +10,11 @@ const double _kMaxLabelTextScaleFactor = 1.3;
 const _kNavigationHeight = 64.0;
 const _kIndicatorHeight = _kNavigationHeight - 2 * _kIndicatorPaddingInt;
 const _kIndicatorWidth = 86.0;
+
+/// 竖排（停靠在 iPhone Duo 右侧系统区域）时每个 tab 的高度，
+/// 以及默认栏宽。比横排更窄更高，和系统的时间/Wi‑Fi 控件尺寸接近。
+const _kVerticalItemHeight = 64.0;
+const _kVerticalWidth = 54.0;
 const _kIndicatorPaddingInt = 4.0;
 const _kIndicatorPadding = EdgeInsets.all(_kIndicatorPaddingInt);
 const _kBorderRadius = BorderRadius.all(.circular(_kNavigationHeight / 2));
@@ -38,7 +43,7 @@ class FloatingNavigationBar extends StatelessWidget {
     this.labelPadding,
     this.bottomPadding = 8.0,
     this.direction = Axis.horizontal,
-    this.width = 68.0,
+    this.width = _kVerticalWidth,
   }) : assert(destinations.length >= 2),
        assert(0 <= selectedIndex && selectedIndex < destinations.length);
 
@@ -83,7 +88,7 @@ class FloatingNavigationBar extends StatelessWidget {
 
     final isVertical = direction == Axis.vertical;
     final indicatorSize = isVertical
-        ? Size(width - 2 * _kIndicatorPaddingInt, _kIndicatorHeight)
+        ? Size(width - 2 * _kIndicatorPaddingInt, _kVerticalItemHeight)
         : const Size(_kIndicatorWidth, _kIndicatorHeight);
     final borderRadius = isVertical
         ? BorderRadius.all(.circular(width / 2))
@@ -118,7 +123,8 @@ class FloatingNavigationBar extends StatelessWidget {
 
     final bar = SizedBox(
       height: isVertical
-          ? destinations.length * _kIndicatorHeight + 2 * _kIndicatorPaddingInt
+          ? destinations.length * _kVerticalItemHeight +
+                2 * _kIndicatorPaddingInt
           : _kNavigationHeight,
       width: isVertical ? width : destinations.length * _kIndicatorWidth,
       child: DecoratedBox(
