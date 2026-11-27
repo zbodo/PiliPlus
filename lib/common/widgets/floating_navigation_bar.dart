@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'dart:ui' show DisplayFeature, DisplayFeatureType, Rect;
+
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -74,6 +76,83 @@ class FloatingNavigationBar extends StatelessWidget {
 
     final padding = MediaQuery.viewPaddingOf(context);
 
+    final bar = SizedBox(
+      height: _kNavigationHeight,
+      width: destinations.length * _kIndicatorWidth,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          color: ElevationOverlay.applySurfaceTint(
+            backgroundColor ??
+                navigationBarTheme.backgroundColor ??
+                defaults.backgroundColor!,
+            surfaceTintColor ??
+                navigationBarTheme.surfaceTintColor ??
+                defaults.surfaceTintColor,
+            elevation ?? navigationBarTheme.elevation ?? defaults.elevation!,
+          ),
+          shape: RoundedSuperellipseBorder(
+            side: defaults.borderSide,
+            borderRadius: _kBorderRadius,
+          ),
+        ),
+        child: Padding(
+          padding: _kIndicatorPadding,
+          child: Row(
+            crossAxisAlignment: .stretch,
+            children: <Widget>[
+              for (int i = 0; i < destinations.length; i++)
+                Expanded(
+                  child: _SelectableAnimatedBuilder(
+                    duration: animationDuration,
+                    isSelected: i == selectedIndex,
+                    builder: (context, animation) {
+                      return _NavigationDestinationInfo(
+                        index: i,
+                        selectedIndex: selectedIndex,
+                        totalNumberOfDestinations: destinations.length,
+                        selectedAnimation: animation,
+                        labelBehavior: effectiveLabelBehavior,
+                        indicatorColor: indicatorColor,
+                        indicatorShape: indicatorShape,
+                        overlayColor: overlayColor,
+                        onTap: _handleTap(i),
+                        labelTextStyle: labelTextStyle,
+                        labelPadding: labelPadding,
+                        child: destinations[i],
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // iPhone Duo 半折叠时，居中的悬浮栏会压在折痕上。
+    // 有竖向折痕信息时，改为在较宽的一侧屏幕内居中。
+    // 折痕信息来自 MediaQuery.displayFeatures（iOS 上需 Flutter 填充该字段，
+    // 未填充时为空，行为与原来一致）。
+    final fold = _verticalFold(MediaQuery.displayFeaturesOf(context));
+    if (fold != null) {
+      final width = MediaQuery.sizeOf(context).width;
+      final leftWidth = fold.left;
+      final rightWidth = width - fold.right;
+      final useRight = rightWidth > leftWidth;
+      // 左侧屏只受左安全区影响，右侧屏只受右安全区影响。
+      return SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: .only(
+            left: useRight ? fold.right : padding.left,
+            right: useRight ? padding.right : width - fold.left,
+            bottom: bottomPadding + padding.bottom,
+          ),
+          child: Center(heightFactor: 1, child: bar),
+        ),
+      );
+    }
+
     return Padding(
       padding: .fromLTRB(
         padding.left,
@@ -81,60 +160,21 @@ class FloatingNavigationBar extends StatelessWidget {
         padding.right,
         bottomPadding + padding.bottom,
       ),
-      child: SizedBox(
-        height: _kNavigationHeight,
-        width: destinations.length * _kIndicatorWidth,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(
-            color: ElevationOverlay.applySurfaceTint(
-              backgroundColor ??
-                  navigationBarTheme.backgroundColor ??
-                  defaults.backgroundColor!,
-              surfaceTintColor ??
-                  navigationBarTheme.surfaceTintColor ??
-                  defaults.surfaceTintColor,
-              elevation ?? navigationBarTheme.elevation ?? defaults.elevation!,
-            ),
-            shape: RoundedSuperellipseBorder(
-              side: defaults.borderSide,
-              borderRadius: _kBorderRadius,
-            ),
-          ),
-          child: Padding(
-            padding: _kIndicatorPadding,
-            child: Row(
-              crossAxisAlignment: .stretch,
-              children: <Widget>[
-                for (int i = 0; i < destinations.length; i++)
-                  Expanded(
-                    child: _SelectableAnimatedBuilder(
-                      duration: animationDuration,
-                      isSelected: i == selectedIndex,
-                      builder: (context, animation) {
-                        return _NavigationDestinationInfo(
-                          index: i,
-                          selectedIndex: selectedIndex,
-                          totalNumberOfDestinations: destinations.length,
-                          selectedAnimation: animation,
-                          labelBehavior: effectiveLabelBehavior,
-                          indicatorColor: indicatorColor,
-                          indicatorShape: indicatorShape,
-                          overlayColor: overlayColor,
-                          onTap: _handleTap(i),
-                          labelTextStyle: labelTextStyle,
-                          labelPadding: labelPadding,
-                          child: destinations[i],
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      child: bar,
     );
   }
+}
+
+/// 取竖向（把屏幕分成左右两半）的折痕/铰链区域。
+Rect? _verticalFold(List<DisplayFeature> features) {
+  for (final f in features) {
+    if ((f.type == DisplayFeatureType.fold ||
+            f.type == DisplayFeatureType.hinge) &&
+        f.bounds.height > f.bounds.width) {
+      return f.bounds;
+    }
+  }
+  return null;
 }
 
 class FloatingNavigationDestination extends StatelessWidget {
