@@ -895,6 +895,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         clampDouble(maxHeight / maxWidth * 1.08, 0.5, 0.7) * maxWidth;
     if (maxWidth >= 560) {
       width = maxWidth - clampDouble(maxWidth - width, 280, 425);
+      // 右栏实际可用宽度要扣掉左右安全区。iPhone Duo 内屏横屏时右侧被系统
+      // 控件占掉一条，右栏会只剩约 200，这里保证至少 280，由视频让出宽度。
+      const minSidePanelWidth = 280.0;
+      final sidePanelWidth = maxWidth - width - padding.horizontal;
+      if (sidePanelWidth < minSidePanelWidth) {
+        width -= minSidePanelWidth - sidePanelWidth;
+      }
     }
     final videoWidth = isFullScreen ? maxWidth : width;
     final double height = width / Style.aspectRatio16x9;
