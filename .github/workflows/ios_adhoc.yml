@@ -1,8 +1,11 @@
 name: Build and deploy AdHoc ipa (iOS)
 
-# 只在自己推 tag 或手动触发时运行。不要加 pull_request 触发器，否则外部 PR 可能读到 secrets。
+# main 每有新提交就构建并上传；也可推 tag 或手动触发。不要加 pull_request 触发器，否则外部 PR 可能读到 secrets。
+# 构建号 = 提交数（version.sh），所以每个提交的构建号都不同；同一提交被 tag 再触发一次，只会替换同 version+build 的那一个构建。
+# 不想为某次提交构建：提交信息里写 [skip ci]。
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
     inputs:
