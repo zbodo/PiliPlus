@@ -112,6 +112,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="bilibili" />
+                <data android:scheme="piliplus" />
                 <data android:host="download" />
                 <data android:host="forward" />
                 <data
