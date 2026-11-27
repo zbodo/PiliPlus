@@ -189,7 +189,7 @@ class _MainAppState extends PopScopeState<MainApp>
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
       if (_dockRight) {
-        // 下边距由 MainLayout 的 dockBottomInset 提供，这样避让摄像头时能精确计算。
+        // 位置由 MainLayout 决定：在上下安全区之间垂直居中，并避让摄像头。
         bottomNav = Obx(
           () => FloatingNavigationBar(
             direction: .vertical,
@@ -436,6 +436,7 @@ class _MainAppState extends PopScopeState<MainApp>
         bottomNav: bottomNav,
         dockBottomNavRight: _dockRight,
         rightInset: _padding.right,
+        dockTopInset: _padding.top + 8,
         dockBottomInset: 8 + _padding.bottom,
         avoidRects: _dockRight ? _cameraRects : const [],
         body: Padding(padding: padding, child: child),
