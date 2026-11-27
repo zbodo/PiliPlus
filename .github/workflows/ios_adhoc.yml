@@ -39,8 +39,6 @@ jobs:
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
-          command -v pwsh >/dev/null || brew install --cask powershell
-          pwsh --version
 
       - name: Setup flutter
         uses: subosito/flutter-action@v2
@@ -49,12 +47,11 @@ jobs:
           flutter-version-file: pubspec.yaml
 
       - name: Set and Extract version
-        shell: pwsh
-        run: lib/scripts/build.ps1
+        run: .github/adhoc/version.sh
 
       - name: Apply Patch
-        shell: pwsh
-        run: lib/scripts/patch.ps1 iOS
+        # patch.ps1 iOS 的 bash 版，不依赖 pwsh；上游补丁清单变动时需同步
+        run: .github/adhoc/patch_ios.sh
 
       - name: Import signing certificate and profile
         env:
