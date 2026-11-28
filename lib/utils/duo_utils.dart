@@ -12,3 +12,10 @@ bool isRightSystemStrip(EdgeInsets viewPadding) =>
     Platform.isIOS &&
     viewPadding.right >= _kDockMinInset &&
     viewPadding.left < 8;
+
+/// 左侧安全区是不是 iPhone Duo 那种“只占左边的系统控件条”（右横屏时竖栏在左）。
+/// 与 [isRightSystemStrip] 对称。
+bool isLeftSystemStrip(EdgeInsets viewPadding) =>
+    Platform.isIOS &&
+    viewPadding.left >= _kDockMinInset &&
+    viewPadding.right < 8;

@@ -93,7 +93,9 @@ class _MainAppState extends PopScopeState<MainApp>
   }
 
   void _refreshCameraRects() {
-    if (!Platform.isIOS || !_mainController.floatingNavBar) return;
+    if (!Platform.isIOS || !(_mainController.floatingNavBar || _leftStrip)) {
+      return;
+    }
     ReservedRegions.start(scale: Pref.uiScale);
   }
 
@@ -179,6 +181,24 @@ class _MainAppState extends PopScopeState<MainApp>
       _mainController.floatingNavBar &&
       _mainController.navigationBars.length > 1 &&
       isRightSystemStrip(_padding);
+
+  /// iPhone Duo 右横屏：系统控件占据左侧安全区。侧栏改为占满这一条，
+  /// 而不是缩进到安全区右边。
+  bool get _leftStrip => isLeftSystemStrip(_padding);
+
+  /// 侧栏占左侧系统条时，顶部要让开与该条重叠的系统占用区域（摄像头、状态栏等），
+  /// 从其下沿向下排列。区域来自 [ReservedRegions]，实时随系统变化。
+  double get _sideBarTopInset {
+    if (!_leftStrip) return 0;
+    var inset = 0.0;
+    for (final r in _cameraRects) {
+      // 只看与左侧条重叠、且位于上半屏的区域。
+      if (r.left < _padding.left && r.center.dy < _padding.top + 300) {
+        inset = math.max(inset, r.bottom);
+      }
+    }
+    return inset;
+  }
 
   Widget? get _bottomNav {
     Widget? bottomNav;
@@ -289,8 +309,11 @@ class _MainAppState extends PopScopeState<MainApp>
 
   Widget _userOnlySideBar() {
     return Container(
-      width: 80,
-      margin: .only(top: 12 + _padding.top, left: _padding.left),
+      width: _leftStrip ? _padding.left : 80,
+      margin: .only(
+        top: 12 + _padding.top,
+        left: _leftStrip ? 0 : _padding.left,
+      ),
       child: userAndSearchVertical(),
     );
   }
@@ -303,12 +326,17 @@ class _MainAppState extends PopScopeState<MainApp>
           child: MediaQuery.removePadding(
             context: context,
             removeRight: true,
+            removeLeft: _leftStrip,
             child: Obx(
               () => DrawerTheme(
                 data: DrawerThemeData(
-                  width:
-                      (_mainController.hideSideBarLabel ? 80 : 130) +
-                      _padding.left,
+                  width: _leftStrip
+                      ? math.max(
+                          _mainController.hideSideBarLabel ? 80.0 : 130.0,
+                          _padding.left,
+                        )
+                      : (_mainController.hideSideBarLabel ? 80 : 130) +
+                            _padding.left,
                 ),
                 child: NavigationDrawer(
                   /// apply `lib/scripts/navigation_drawer.patch`
@@ -350,6 +378,7 @@ class _MainAppState extends PopScopeState<MainApp>
       }
       return Obx(
         () => NavigationRail(
+          minWidth: _leftStrip ? _padding.left : null,
           groupAlignment: 0.5,
           labelType: _mainController.hideSideBarLabel ? .none : .selected,
           leading: userAndSearchVertical(),
@@ -420,7 +449,17 @@ class _MainAppState extends PopScopeState<MainApp>
             ),
           ),
         ),
-        child: _sideBar(),
+        child: _leftStrip
+            ? Padding(
+                // 占满左侧系统条，从摄像头/状态栏下沿向下排列。
+                padding: .only(top: _sideBarTopInset),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: true,
+                  child: _sideBar(),
+                ),
+              )
+            : _sideBar(),
       );
       padding = .only(top: _padding.top, right: _padding.right);
     }
