@@ -3,12 +3,14 @@ import 'dart:math' as math;
 
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/draggable_sheet/dyn.dart';
+import 'package:PiliPlus/common/widgets/left_occlusion_padding.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
 import 'package:PiliPlus/pages/setting/models/play_settings.dart'
     show showPlayerVolumeDialog;
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/view/view.dart' show PLVideoPlayer;
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService;
@@ -35,6 +37,7 @@ class LiveHeaderControl extends StatefulWidget {
     required this.isPortrait,
     required this.liveController,
     required this.onlineWidget,
+    this.playerTop,
   });
 
   final String? title;
@@ -45,6 +48,7 @@ class LiveHeaderControl extends StatefulWidget {
   final bool isPortrait;
   final LiveRoomController liveController;
   final Widget onlineWidget;
+  final double? playerTop;
 
   @override
   State<LiveHeaderControl> createState() => _LiveHeaderControlState();
@@ -110,8 +114,9 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
 
     const btnHeight = 30.0;
 
-    return Padding(
-      padding: const .symmetric(horizontal: 14, vertical: 13),
+    const verticalPadding = 13.0;
+    final controls = Padding(
+      padding: const .symmetric(horizontal: 14, vertical: verticalPadding),
       child: Row(
         children: [
           if (isFullScreen || plPlayerController.isDesktopPip)
@@ -293,6 +298,16 @@ class _LiveHeaderControlState extends State<LiveHeaderControl>
             ),
         ],
       ),
+    );
+    final playerTop = widget.playerTop;
+    if (isFullScreen || playerTop == null) return controls;
+    return LeftOcclusionPadding(
+      origin: Offset(
+        0,
+        playerTop + PLVideoPlayer.controlsTop + verticalPadding,
+      ),
+      height: btnHeight,
+      child: controls,
     );
   }
 

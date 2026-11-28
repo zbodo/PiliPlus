@@ -11,6 +11,7 @@ import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
 import 'package:PiliPlus/common/widgets/gesture/horizontal_drag_gesture_recognizer.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/keep_alive_wrapper.dart';
+import 'package:PiliPlus/common/widgets/left_occlusion_padding.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart'
@@ -41,10 +42,12 @@ import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
+import 'package:PiliPlus/utils/duo_utils.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/size_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
+import 'package:PiliPlus/utils/ios/reserved_regions.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
@@ -122,11 +125,8 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (plPlayerController.removeSafeArea) {
-      padding = .zero;
-    } else {
-      padding = MediaQuery.viewPaddingOf(context);
-    }
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    padding = plPlayerController.removeSafeArea ? .zero : viewPadding;
     final size = MediaQuery.sizeOf(context);
     maxWidth = size.width;
     maxHeight = size.height;
@@ -135,6 +135,12 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       height: maxHeight * plPlayerController.uiScale,
     );
     isPortrait = size.isPortrait;
+    _hasLeftSystemStrip =
+        !isPortrait &&
+        isLeftSystemStrip(viewPadding * plPlayerController.uiScale);
+    if (_hasLeftSystemStrip) {
+      ReservedRegions.start(scale: plPlayerController.uiScale);
+    }
     plPlayerController.screenRatio = maxHeight / maxWidth;
   }
 
@@ -246,6 +252,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   late double maxHeight;
   bool isWindowMode = false;
   late EdgeInsets padding;
+  late bool _hasLeftSystemStrip;
   late bool isPortrait;
 
   @override
@@ -281,6 +288,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     Color fill = Colors.black,
     Alignment alignment = Alignment.center,
     bool needDm = true,
+    double? playerTop,
   }) {
     if (liveController.enableFSSC &&
         !isFullScreen &&
@@ -309,6 +317,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
               isPortrait: isPortrait,
               liveController: liveController,
               onlineWidget: onlineWidget,
+              playerTop: playerTop,
             ),
             bottomControl: BottomControl(
               plPlayerController: plPlayerController,
@@ -588,10 +597,14 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     }
   }
 
-  PreferredSizeWidget _buildAppBar(bool isFullScreen) {
-    return AppBar(
+  double get _toolbarTop =>
+      plPlayerController.removeSafeArea ? 0 : MediaQuery.paddingOf(context).top;
+
+  Widget _buildAppBar(bool isFullScreen) {
+    final avoidLeft = !isFullScreen && _hasLeftSystemStrip;
+    final appBar = AppBar(
       primary: !plPlayerController.removeSafeArea,
-      toolbarHeight: isFullScreen ? 0 : null,
+      toolbarHeight: isFullScreen ? 0 : (avoidLeft ? kToolbarHeight : null),
       backgroundColor: Colors.transparent,
       foregroundColor: Colors.white,
       titleTextStyle: const TextStyle(color: Colors.white),
@@ -768,9 +781,22 @@ class _LiveRoomPageState extends State<LiveRoomPage>
         ),
       ],
     );
+    if (!avoidLeft) return appBar;
+    return LeftOcclusionPadding(
+      origin: Offset(0, _toolbarTop),
+      height: kToolbarHeight,
+      child: MediaQuery.removePadding(
+        context: context,
+        removeLeft: true,
+        child: appBar,
+      ),
+    );
   }
 
   Widget _buildBodyH(bool isFullScreen) {
+    final avoidLeft = !isFullScreen && _hasLeftSystemStrip;
+    final padding = avoidLeft ? this.padding.copyWith(left: 0) : this.padding;
+    final playerTop = avoidLeft ? _toolbarTop + kToolbarHeight : null;
     double videoWidth =
         clampDouble(maxHeight / maxWidth * 1.08, 0.56, 0.7) * maxWidth;
     final rightWidth = min(400.0, maxWidth - videoWidth - padding.horizontal);
@@ -799,6 +825,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
               fill: Colors.transparent,
               width: width,
               height: height,
+              playerTop: playerTop,
             ),
           ),
           Offstage(

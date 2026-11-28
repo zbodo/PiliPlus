@@ -1,7 +1,5 @@
-import 'dart:math' as math;
-
+import 'package:PiliPlus/common/widgets/left_occlusion_padding.dart';
 import 'package:PiliPlus/common/widgets/player_bar.dart';
-import 'package:PiliPlus/utils/ios/reserved_regions.dart';
 import 'package:flutter/widgets.dart';
 
 /// Keeps video header controls clear of the active occlusions on the left.
@@ -27,28 +25,11 @@ class PlayerHeaderBar extends StatelessWidget {
     final barOrigin = this.barOrigin;
     if (barOrigin == null) return bar;
 
-    final stripRight = MediaQuery.viewPaddingOf(context).left;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bounds = barOrigin & Size(constraints.maxWidth, buttonHeight);
-        return ValueListenableBuilder<List<Rect>>(
-          valueListenable: ReservedRegions.regions,
-          child: bar,
-          builder: (context, regions, child) {
-            var left = 0.0;
-            for (final region in regions) {
-              if (region.left < stripRight && region.overlaps(bounds)) {
-                left = math.max(left, region.right - bounds.left);
-              }
-            }
-            // Reserve space before PlayerBar scales its buttons to fit.
-            return Padding(
-              padding: EdgeInsets.only(left: math.min(left, bounds.width)),
-              child: child,
-            );
-          },
-        );
-      },
+    // Reserve space before PlayerBar scales its buttons to fit.
+    return LeftOcclusionPadding(
+      origin: barOrigin,
+      height: buttonHeight,
+      child: bar,
     );
   }
 }

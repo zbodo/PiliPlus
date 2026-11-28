@@ -1,3 +1,5 @@
+import 'package:PiliPlus/common/widgets/left_occlusion_padding.dart';
+import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/pages/video/widgets/player_header_bar.dart';
 import 'package:PiliPlus/utils/ios/reserved_regions.dart';
 import 'package:flutter/widgets.dart';
@@ -78,6 +80,46 @@ void main() {
 
     await tester.pumpWidget(header(origin: const Offset(0, 55), strip: 56));
     expect(tester.getTopLeft(find.byKey(leftKey)).dx, 0);
+  });
+
+  testWidgets('moves toolbar and player controls without insetting the body', (
+    tester,
+  ) async {
+    const playerKey = ValueKey('player');
+    ReservedRegions.regions.value = const [Rect.fromLTRB(0, 0, 84, 82)];
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(viewPadding: EdgeInsets.only(left: 84)),
+        child: ScaffoldLayout(
+          fab: null,
+          appBar: LeftOcclusionPadding(
+            origin: Offset.zero,
+            height: 56,
+            child: SizedBox(key: leftKey, height: 56),
+          ),
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LeftOcclusionPadding(
+                origin: Offset(0, 56),
+                height: 30,
+                child: SizedBox(key: rightKey, height: 30),
+              ),
+              Expanded(child: SizedBox(key: playerKey)),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(tester.getTopLeft(find.byKey(leftKey)), const Offset(84, 0));
+    expect(tester.getTopLeft(find.byKey(rightKey)), const Offset(84, 56));
+    expect(tester.getTopLeft(find.byKey(playerKey)).dx, 0);
+
+    ReservedRegions.regions.value = const [Rect.fromLTRB(0, 0, 96, 50)];
+    await tester.pump();
+    expect(tester.getTopLeft(find.byKey(leftKey)).dx, 96);
+    expect(tester.getTopLeft(find.byKey(rightKey)).dx, 0);
+    expect(tester.getTopLeft(find.byKey(playerKey)).dx, 0);
   });
 
   testWidgets('ignores unrelated right-side regions and an absent origin', (
