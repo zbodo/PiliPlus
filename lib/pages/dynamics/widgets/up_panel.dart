@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:PiliPlus/common/assets.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models/common/dynamic/up_panel_position.dart';
@@ -7,6 +9,7 @@ import 'package:PiliPlus/pages/live_follow/view.dart';
 import 'package:PiliPlus/utils/accounts.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/grid.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:get/get.dart';
@@ -30,101 +33,145 @@ class _UpPanelState extends State<UpPanel> {
   late final controller = widget.dynamicsController;
   late final isTop = controller.upPanelPosition == UpPanelPosition.top;
 
+  bool _showSplitLive = true;
+
   void toFollowPage() => Get.to(const LiveFollowPage());
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final upData = widget.upData;
-    final upList = upData.upList;
-    final liveList = upData.liveUsers?.items;
-    return CustomScrollView(
-      scrollDirection: isTop ? .horizontal : .vertical,
-      physics: const AlwaysScrollableScrollPhysics(),
-      controller: controller.scrollController,
-      slivers: [
-        SliverToBoxAdapter(
-          child: InkWell(
-            onTap: () => setState(() {
-              controller.showLiveUp = !controller.showLiveUp;
-            }),
-            onLongPress: toFollowPage,
-            onSecondaryTap: PlatformUtils.isMobile ? null : toFollowPage,
-            child: Container(
-              alignment: .center,
-              height: isTop ? 76 : 60,
-              padding: isTop ? const .only(left: 12, right: 6) : null,
-              child: Text.rich(
-                textAlign: .center,
-                style: TextStyle(
-                  fontSize: 13,
+    final liveList = widget.upData.liveUsers?.items ?? const <LiveUserItem>[];
+    final columnWidth = Grid.smallCardWidth;
+    final split = isTop && columnWidth < MediaQuery.sizeOf(context).width / 2;
+    final upList = _buildUpList(theme, liveList, split: split);
+    if (!isTop) return upList;
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          if (split)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: min(columnWidth, constraints.maxWidth),
+              ),
+              child: Row(
+                mainAxisSize: .min,
+                children: [
+                  _buildLiveButton(theme, split: true),
+                  if (_showSplitLive && liveList.isNotEmpty)
+                    Flexible(
+                      child: CustomScrollView(
+                        key: const PageStorageKey('dynamicsLiveList'),
+                        scrollDirection: .horizontal,
+                        primary: false,
+                        slivers: [_buildLiveList(theme, liveList)],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(child: upList),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLiveButton(ThemeData theme, {required bool split}) {
+    final expanded = split ? _showSplitLive : controller.showLiveUp;
+    return InkWell(
+      onTap: () => setState(() {
+        if (split) {
+          _showSplitLive = !expanded;
+        } else {
+          controller.showLiveUp = !expanded;
+        }
+      }),
+      onLongPress: toFollowPage,
+      onSecondaryTap: PlatformUtils.isMobile ? null : toFollowPage,
+      child: Container(
+        alignment: .center,
+        height: isTop ? 76 : 60,
+        padding: isTop ? const .only(left: 12, right: 6) : null,
+        child: Text.rich(
+          textAlign: .center,
+          style: TextStyle(fontSize: 13, color: theme.colorScheme.primary),
+          TextSpan(
+            children: [
+              TextSpan(text: 'Live(${widget.upData.liveUsers?.count ?? 0})'),
+              if (!isTop) const TextSpan(text: '\n'),
+              WidgetSpan(
+                alignment: .middle,
+                child: Icon(
+                  isTop
+                      ? (expanded
+                            ? Icons.keyboard_arrow_right
+                            : Icons.keyboard_arrow_left)
+                      : (expanded ? Icons.expand_less : Icons.expand_more),
+                  size: isTop ? 14 : 12,
                   color: theme.colorScheme.primary,
                 ),
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'Live(${upData.liveUsers?.count ?? 0})',
-                    ),
-                    if (!isTop) ...[
-                      const TextSpan(text: '\n'),
-                      WidgetSpan(
-                        alignment: .middle,
-                        child: Icon(
-                          controller.showLiveUp
-                              ? Icons.expand_less
-                              : Icons.expand_more,
-                          size: 12,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ] else
-                      WidgetSpan(
-                        alignment: .middle,
-                        child: Icon(
-                          controller.showLiveUp
-                              ? Icons.keyboard_arrow_right
-                              : Icons.keyboard_arrow_left,
-                          color: theme.colorScheme.primary,
-                          size: 14,
-                        ),
-                      ),
-                  ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  SliverList _buildLiveList(ThemeData theme, List<LiveUserItem> liveList) =>
+      SliverList.builder(
+        itemCount: liveList.length,
+        itemBuilder: (context, index) => upItemBuild(theme, liveList[index]),
+      );
+
+  Widget _buildUpList(
+    ThemeData theme,
+    List<LiveUserItem> liveList, {
+    required bool split,
+  }) {
+    final upList = widget.upData.upList;
+    return NotificationListener<ScrollEndNotification>(
+      onNotification: (notification) {
+        final metrics = notification.metrics;
+        if (metrics.pixels >= metrics.maxScrollExtent - 300) {
+          controller.onLoadMore();
+        }
+        return false;
+      },
+      child: CustomScrollView(
+        scrollDirection: isTop ? .horizontal : .vertical,
+        physics: const AlwaysScrollableScrollPhysics(),
+        controller: controller.scrollController,
+        slivers: [
+          if (!split) ...[
+            SliverToBoxAdapter(child: _buildLiveButton(theme, split: false)),
+            if (controller.showLiveUp && liveList.isNotEmpty)
+              _buildLiveList(theme, liveList),
+          ],
+          SliverToBoxAdapter(
+            child: upItemBuild(theme, UpItem(face: '', uname: '全部动态', mid: -1)),
+          ),
+          SliverToBoxAdapter(
+            child: Obx(
+              () => upItemBuild(
+                theme,
+                UpItem(
+                  uname: '我',
+                  face: controller.accountService.face.value,
+                  mid: Accounts.main.mid,
                 ),
               ),
             ),
           ),
-        ),
-        if (controller.showLiveUp && liveList != null && liveList.isNotEmpty)
-          SliverList.builder(
-            itemCount: liveList.length,
-            itemBuilder: (context, index) {
-              return upItemBuild(theme, liveList[index]);
-            },
-          ),
-        SliverToBoxAdapter(
-          child: upItemBuild(theme, UpItem(face: '', uname: '全部动态', mid: -1)),
-        ),
-        SliverToBoxAdapter(
-          child: Obx(
-            () => upItemBuild(
-              theme,
-              UpItem(
-                uname: '我',
-                face: controller.accountService.face.value,
-                mid: Accounts.main.mid,
-              ),
+          if (upList != null && upList.isNotEmpty)
+            SliverList.builder(
+              itemCount: upList.length,
+              itemBuilder: (context, index) =>
+                  upItemBuild(theme, upList[index]),
             ),
-          ),
-        ),
-        if (upList != null && upList.isNotEmpty)
-          SliverList.builder(
-            itemCount: upList.length,
-            itemBuilder: (context, index) {
-              return upItemBuild(theme, upList[index]);
-            },
-          ),
-        if (!isTop) const SliverToBoxAdapter(child: SizedBox(height: 200)),
-      ],
+          if (!isTop) const SliverToBoxAdapter(child: SizedBox(height: 200)),
+        ],
+      ),
     );
   }
 
