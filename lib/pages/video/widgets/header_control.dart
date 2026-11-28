@@ -8,7 +8,6 @@ import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/common/widgets/dialog/report.dart';
 import 'package:PiliPlus/common/widgets/dialog/simple_dialog_option.dart';
 import 'package:PiliPlus/common/widgets/marquee.dart';
-import 'package:PiliPlus/common/widgets/player_bar.dart';
 import 'package:PiliPlus/http/danmaku.dart';
 import 'package:PiliPlus/http/danmaku_block.dart';
 import 'package:PiliPlus/http/live.dart';
@@ -33,9 +32,11 @@ import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/action_item.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/widgets/menu_row.dart';
 import 'package:PiliPlus/pages/video/widgets/header_mixin.dart';
+import 'package:PiliPlus/pages/video/widgets/player_header_bar.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
+import 'package:PiliPlus/plugin/pl_player/view/view.dart' show PLVideoPlayer;
 import 'package:PiliPlus/services/shutdown_timer_service.dart'
     show shutdownTimerService, ShutdownPanel;
 import 'package:PiliPlus/utils/accounts.dart';
@@ -179,6 +180,7 @@ class HeaderControl extends StatefulWidget {
     required this.controller,
     required this.videoDetailCtr,
     required this.heroTag,
+    this.playerOrigin,
     super.key,
   });
 
@@ -186,6 +188,7 @@ class HeaderControl extends StatefulWidget {
   final PlPlayerController controller;
   final VideoDetailController videoDetailCtr;
   final String heroTag;
+  final Offset? playerOrigin;
 
   @override
   State<HeaderControl> createState() => HeaderControlState();
@@ -1608,8 +1611,9 @@ class HeaderControlState extends State<HeaderControl>
   late final isFileSource = videoDetailCtr.isFileSource;
 
   static const btnWidth = 42.0;
-  static const btnHeight = 34.0;
+  static const btnHeight = PlayerHeaderBar.buttonHeight;
   static const btnStyle = ButtonStyle(padding: WidgetStatePropertyAll(.zero));
+  static const _verticalPadding = 12.0;
 
   @override
   Widget build(BuildContext context) {
@@ -1675,12 +1679,19 @@ class HeaderControlState extends State<HeaderControl>
       }
     }
 
+    final playerOrigin = widget.playerOrigin;
     return Padding(
-      padding: const .symmetric(vertical: 12),
+      padding: const .symmetric(vertical: _verticalPadding),
       child: Column(
         mainAxisSize: .min,
         children: [
-          PlayerBar(
+          PlayerHeaderBar(
+            barOrigin: isFullScreen
+                ? null
+                : playerOrigin?.translate(
+                    0,
+                    PLVideoPlayer.controlsTop + _verticalPadding,
+                  ),
             left: Row(
               mainAxisSize: .min,
               children: [

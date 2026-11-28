@@ -102,6 +102,8 @@ class PLVideoPlayer extends StatefulWidget {
     super.key,
   });
 
+  static const controlsTop = -1.0;
+
   final double maxWidth;
   final double maxHeight;
   final PlPlayerController plPlayerController;
@@ -1569,7 +1571,7 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
         // 头部、底部控制条
         Positioned.fill(
-          top: -1,
+          top: PLVideoPlayer.controlsTop,
           bottom: -1,
           child: ClipRect(
             child: RepaintBoundary(
