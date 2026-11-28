@@ -14,6 +14,7 @@ import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/desktop/tray_controller.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
+import 'package:PiliPlus/utils/duo_utils.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/ios/reserved_regions.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
@@ -25,10 +26,6 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
-
-/// 判定为 iPhone Duo 右侧系统区域所需的最小 `viewPadding.right`。
-/// 实测外屏为 84；普通 iPhone 横屏的刘海侧约 59 且两侧对称。
-const double _kDockMinInset = 72.0;
 
 class MainApp extends StatefulWidget {
   const MainApp({super.key});
@@ -179,11 +176,9 @@ class _MainAppState extends PopScopeState<MainApp>
   /// 开启悬浮底栏时，把导航 tab 竖排放进这条系统区域的下半部分。
   /// 普通 iPhone 横屏两侧安全区对称（左侧也非零），不会命中。
   bool get _dockRight =>
-      Platform.isIOS &&
       _mainController.floatingNavBar &&
       _mainController.navigationBars.length > 1 &&
-      _padding.right >= _kDockMinInset &&
-      _padding.left < 8;
+      isRightSystemStrip(_padding);
 
   Widget? get _bottomNav {
     Widget? bottomNav;

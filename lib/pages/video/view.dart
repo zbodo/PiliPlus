@@ -65,8 +65,10 @@ import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
+import 'package:PiliPlus/utils/duo_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/theme_utils.dart';
 import 'package:extended_nested_scroll_view/extended_nested_scroll_view.dart';
@@ -765,11 +767,19 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                 height: padding.top,
                 brightness: colorScheme.brightness,
               ),
-        body: Padding(
-          padding: isFullScreen
-              ? EdgeInsets.zero
-              : padding.copyWith(top: 0, bottom: 0),
-          child: childWhenDisabledLandscapeInner(isFullScreen),
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: Padding(
+                padding: isFullScreen
+                    ? EdgeInsets.zero
+                    : padding.copyWith(top: 0, bottom: 0),
+                child: childWhenDisabledLandscapeInner(isFullScreen),
+              ),
+            ),
+            if (!isFullScreen && _danmakuInSystemStrip)
+              _systemStripDanmakuButtons(),
+          ],
         ),
       );
     },
@@ -1403,55 +1413,87 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
                   ),
                 ),
               ),
-            SizedBox(
-              height: 32,
-              child: TextButton(
-                style: const ButtonStyle(
-                  padding: WidgetStatePropertyAll(.zero),
-                ),
-                onPressed: videoDetailController.showShootDanmakuSheet,
-                child: Text(
-                  '发弹幕',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-            SizedBox.square(
-              dimension: 38,
-              child: Obx(
-                () {
-                  final ctr = videoDetailController.plPlayerController;
-                  final enableShowDanmaku = ctr.enableShowDanmaku.value;
-                  return IconButton(
-                    onPressed: () {
-                      final newVal = !enableShowDanmaku;
-                      ctr.enableShowDanmaku.value = newVal;
-                      if (!ctr.tempPlayerConf) {
-                        GStorage.setting.put(
-                          SettingBoxKey.enableShowDanmaku,
-                          newVal,
-                        );
-                      }
-                    },
-                    icon: Icon(
-                      size: 22,
-                      enableShowDanmaku
-                          ? CustomIcons.dm_on
-                          : CustomIcons.dm_off,
-                      color: enableShowDanmaku
-                          ? colorScheme.secondary
-                          : colorScheme.outline,
-                    ),
-                  );
-                },
-              ),
-            ),
+            if (!_danmakuInSystemStrip) ...[
+              _sendDanmakuButton(),
+              _danmakuSwitchButton(),
+            ],
             const SizedBox(width: 14),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _sendDanmakuButton() {
+    return SizedBox(
+      height: 32,
+      child: TextButton(
+        style: const ButtonStyle(
+          padding: WidgetStatePropertyAll(.zero),
+        ),
+        onPressed: videoDetailController.showShootDanmakuSheet,
+        child: Text(
+          '发弹幕',
+          style: TextStyle(
+            fontSize: 12,
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _danmakuSwitchButton() {
+    return SizedBox.square(
+      dimension: 38,
+      child: Obx(
+        () {
+          final ctr = videoDetailController.plPlayerController;
+          final enableShowDanmaku = ctr.enableShowDanmaku.value;
+          return IconButton(
+            onPressed: () {
+              final newVal = !enableShowDanmaku;
+              ctr.enableShowDanmaku.value = newVal;
+              if (!ctr.tempPlayerConf) {
+                GStorage.setting.put(
+                  SettingBoxKey.enableShowDanmaku,
+                  newVal,
+                );
+              }
+            },
+            icon: Icon(
+              size: 22,
+              enableShowDanmaku ? CustomIcons.dm_on : CustomIcons.dm_off,
+              color: enableShowDanmaku
+                  ? colorScheme.secondary
+                  : colorScheme.outline,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// 悬浮底栏 + iPhone Duo 右侧系统控件条：横屏时发弹幕/弹幕开关
+  /// 不再放在标签栏里，改放到右侧安全区，从顶向下排列。
+  bool get _danmakuInSystemStrip =>
+      Pref.floatingNavBar &&
+      !isPortrait &&
+      isRightSystemStrip(MediaQuery.viewPaddingOf(context));
+
+  /// 右侧安全区里的弹幕按钮列。
+  Widget _systemStripDanmakuButtons() {
+    return Positioned(
+      top: padding.top + 8,
+      right: 0,
+      width: padding.right,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _danmakuSwitchButton(),
+          const SizedBox(height: 4),
+          _sendDanmakuButton(),
+        ],
       ),
     );
   }
