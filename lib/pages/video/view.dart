@@ -66,6 +66,7 @@ import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/num_utils.dart';
 import 'package:PiliPlus/utils/page_utils.dart';
 import 'package:PiliPlus/utils/duo_utils.dart';
+import 'package:PiliPlus/utils/ios/reserved_regions.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -1481,20 +1482,40 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
       !isPortrait &&
       isRightSystemStrip(MediaQuery.viewPaddingOf(context));
 
+  /// 右侧安全区里的弹幕按钮列，高度约 38 + 4 + 32。
+  static const double _kStripButtonsHeight = 74;
+
   /// 右侧安全区里的弹幕按钮列。
+  ///
+  /// 状态栏/灵动岛（展开实时活动后会变大）和摄像头都是系统的 occlusion 区域，
+  /// 按钮列从顶部开始，遇到与右侧安全区重叠的区域就移到它下方，随区域实时变化。
   Widget _systemStripDanmakuButtons() {
-    return Positioned(
-      top: padding.top + 8,
-      right: 0,
-      width: padding.right,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _danmakuSwitchButton(),
-          const SizedBox(height: 4),
-          _sendDanmakuButton(),
-        ],
-      ),
+    return ValueListenableBuilder<List<Rect>>(
+      valueListenable: ReservedRegions.regions,
+      builder: (context, regions, _) {
+        final stripLeft = maxWidth - padding.right;
+        var top = padding.top + 8;
+        final overlapping = regions.where((r) => r.right > stripLeft).toList()
+          ..sort((a, b) => a.top.compareTo(b.top));
+        for (final r in overlapping) {
+          if (r.top < top + _kStripButtonsHeight && r.bottom > top) {
+            top = r.bottom + 4;
+          }
+        }
+        return Positioned(
+          top: top,
+          right: 0,
+          width: padding.right,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _danmakuSwitchButton(),
+              const SizedBox(height: 4),
+              _sendDanmakuButton(),
+            ],
+          ),
+        );
+      },
     );
   }
 

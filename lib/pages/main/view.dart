@@ -21,7 +21,6 @@ import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,6 +47,9 @@ class _MainAppState extends PopScopeState<MainApp>
   void initState() {
     super.initState();
     addObserverMobile(this);
+    if (Platform.isIOS) {
+      ReservedRegions.regions.addListener(_onRegionsChanged);
+    }
     if (Platform.isMacOS) {
       HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     }
@@ -83,21 +85,16 @@ class _MainAppState extends PopScopeState<MainApp>
     _refreshCameraRects();
   }
 
-  /// iPhone Duo 屏下摄像头区域；其他设备恒为空。
-  List<Rect> _cameraRects = const [];
+  /// iPhone Duo 被系统占用的区域（摄像头、状态栏等）；其他设备恒为空。
+  List<Rect> get _cameraRects => ReservedRegions.regions.value;
+
+  void _onRegionsChanged() {
+    if (mounted) setState(() {});
+  }
 
   void _refreshCameraRects() {
     if (!Platform.isIOS || !_mainController.floatingNavBar) return;
-    // 区域信息在布局之后才会更新，所以等帧结束后读一次，稍后再补读一次。
-    Future<void> read() async {
-      final rects = await ReservedRegions.occlusions(scale: Pref.uiScale);
-      if (mounted && !listEquals(rects, _cameraRects)) {
-        setState(() => _cameraRects = rects);
-      }
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => read());
-    Future.delayed(const Duration(milliseconds: 400), read);
+    ReservedRegions.start(scale: Pref.uiScale);
   }
 
   @override
@@ -128,6 +125,9 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void dispose() {
+    if (Platform.isIOS) {
+      ReservedRegions.regions.removeListener(_onRegionsChanged);
+    }
     if (Platform.isMacOS) {
       HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     }

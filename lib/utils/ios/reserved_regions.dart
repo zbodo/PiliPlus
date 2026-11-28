@@ -1,10 +1,15 @@
+import 'dart:io' show Platform;
 import 'dart:ui' show Rect;
 
-import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/foundation.dart'
+    show ValueNotifier, debugPrint, kDebugMode, listEquals;
+import 'package:flutter/services.dart' show MethodCall, MethodChannel;
 
-/// iPhone Duo（iOS 27.1+）的屏下摄像头等被系统占用的区域，
-/// 由 `ios/Runner/ReservedRegionsPlugin.swift` 提供。其他设备返回空。
+/// iPhone Duo（iOS 27.1+）上被系统占用（occlusion）的区域：屏下摄像头、
+/// 状态栏/灵动岛等，由 `ios/Runner/ReservedRegionsPlugin.swift` 提供。其他设备恒为空。
+///
+/// 区域会随系统状态变化（例如实时活动展开后状态栏变大），所以不要缓存数值，
+/// 监听 [regions] 即可：原生端按 Apple 文档的方式在区域变化时推送。
 ///
 /// Flutter 的 `MediaQuery.displayFeatures` 在 iOS 上目前不会填充（flutter#193025
 /// 未合并），合并后可以改用它并删掉这个通道。
@@ -13,24 +18,59 @@ abstract final class ReservedRegions {
     'com.example.piliplus/reserved_regions',
   );
 
-  /// 返回 Flutter 逻辑像素坐标下的摄像头区域，[scale] 为应用的 uiScale。
-  static Future<List<Rect>> occlusions({double scale = 1.0}) async {
+  /// 最新的 occlusion 区域，Flutter 逻辑像素（已除以 uiScale），frame 已含系统 margins。
+  static final regions = ValueNotifier<List<Rect>>(const []);
+
+  static bool _started = false;
+  static double _scale = 1.0;
+  static List<List<double>> _raw = const [];
+
+  /// 开始监听。可重复调用；[scale] 为应用当前的 uiScale。
+  static Future<void> start({double scale = 1.0}) async {
+    if (!Platform.isIOS) return;
+    _setScale(scale);
+    if (_started) return;
+    _started = true;
+    _channel.setMethodCallHandler(_onCall);
     try {
-      final list = await _channel.invokeListMethod<List<Object?>>('occlusions');
-      if (list == null) return const [];
-      return [
-        for (final r in list)
-          if (r.length == 4)
-            Rect.fromLTRB(
-              (r[0]! as num).toDouble() / scale,
-              (r[1]! as num).toDouble() / scale,
-              (r[2]! as num).toDouble() / scale,
-              (r[3]! as num).toDouble() / scale,
-            ),
-      ];
+      await _channel.invokeMethod<bool>('observe');
+      _apply(await _channel.invokeListMethod<List<Object?>>('occlusions'));
     } catch (e) {
-      if (kDebugMode) debugPrint('ReservedRegions.occlusions: $e');
-      return const [];
+      _started = false;
+      if (kDebugMode) debugPrint('ReservedRegions.start: $e');
     }
+  }
+
+  static void _setScale(double scale) {
+    if (scale == _scale) return;
+    _scale = scale;
+    _publish();
+  }
+
+  static Future<void> _onCall(MethodCall call) async {
+    if (call.method == 'changed') {
+      _apply((call.arguments as List?)?.cast<List<Object?>>());
+    }
+  }
+
+  static void _apply(List<List<Object?>>? list) {
+    _raw = [
+      for (final r in list ?? const <List<Object?>>[])
+        if (r.length == 4) [for (final v in r) (v! as num).toDouble()],
+    ];
+    _publish();
+  }
+
+  static void _publish() {
+    final next = [
+      for (final r in _raw)
+        Rect.fromLTRB(
+          r[0] / _scale,
+          r[1] / _scale,
+          r[2] / _scale,
+          r[3] / _scale,
+        ),
+    ];
+    if (!listEquals(next, regions.value)) regions.value = next;
   }
 }
