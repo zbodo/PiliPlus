@@ -19,6 +19,8 @@ abstract final class IOSPipHelper {
   static bool isActiveFor(PlPlayerController player) =>
       identical(_owner, player) && _active.value;
 
+  static PlPlayerController? get owner => _owner;
+
   static bool needsUpdate(PlPlayerController player) =>
       identical(_owner, player) && (_active.value || _autoEnter);
 
@@ -41,11 +43,17 @@ abstract final class IOSPipHelper {
         if (args['error'] != null && isResumed) {
           SmartDialog.showToast('画中画启动失败');
         }
-        // Closing the PiP window in background stops playback, as on Android.
-        if (args['closed'] == true && !isResumed) {
-          if (_owner case final ctr?
+        if (args['closed'] == true) {
+          if (isResumed) {
+            // Foreground PiP: the user closed the system PiP window. Finish
+            // the retained playback session so it doesn't keep playing while
+            // no PiP (and no overlay) is visible.
+            PlPlayerController.dismissInAppPip();
+          } else if (_owner case final ctr?
               when !ctr.continuePlayInBackground.value &&
                   ctr.playerStatus.isPlaying) {
+            // Closing the PiP window in background stops playback, as on
+            // Android.
             ctr.pause();
           }
         }
@@ -75,6 +83,7 @@ abstract final class IOSPipHelper {
     required int? width,
     required int? height,
     required bool autoEnter,
+    required bool foreground,
     required Map<String, Object> state,
   }) {
     if (!identical(_owner, owner)) {
@@ -87,6 +96,7 @@ abstract final class IOSPipHelper {
       'width': ?width,
       'height': ?height,
       'autoEnter': autoEnter,
+      'foreground': foreground,
       ...state,
     });
   }

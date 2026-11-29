@@ -82,7 +82,7 @@ final class PipPlugin: NSObject, FlutterPlugin {
       if args["autoEnter"] as? Bool == true {
         session.autoEnter = true
       } else {
-        session.start()
+        session.start(foreground: (args["foreground"] as? Bool) == true)
       }
       result(nil)
     case "update":
@@ -267,12 +267,13 @@ private final class PipSession: NSObject {
     controller.invalidatePlaybackState()
   }
 
-  /// Enters PiP and then leaves the app, so that the video only plays in the
-  /// PiP window, as on Android where the whole activity becomes the window.
-  func start() {
+  /// Enters PiP. When [foreground] is `false`, the app is left once PiP has
+  /// started, so that the video only plays in the PiP window, as on Android
+  /// where the whole activity becomes the window.
+  func start(foreground: Bool) {
     guard !controller.isPictureInPictureActive else { return }
     pendingStart = true
-    backgroundOnStart = true
+    backgroundOnStart = !foreground
     startIfPending()
     // Give up if PiP doesn't become possible shortly, so a stale request
     // doesn't start PiP unexpectedly later.

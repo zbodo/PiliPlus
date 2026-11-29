@@ -353,7 +353,7 @@ List<SettingsModel> get playSettings => [
   if (Platform.isIOS)
     SwitchModel(
       title: '应用内小窗播放',
-      subtitle: '离开正在播放的视频或直播页面后，在应用内以小窗继续播放',
+      subtitle: '离开正在播放的视频或直播页面后，以系统画中画继续播放',
       leading: const Icon(Icons.picture_in_picture_alt_outlined),
       setKey: SettingBoxKey.inAppPiP,
       defaultVal: false,

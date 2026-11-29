@@ -18,7 +18,6 @@ import 'package:PiliPlus/models/video/play/url.dart';
 import 'package:PiliPlus/models_new/video/video_shot/data.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/sponsor_block/block_mixin.dart';
-import 'package:PiliPlus/plugin/pl_player/in_app_pip_session.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_source.dart';
 import 'package:PiliPlus/plugin/pl_player/models/data_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/double_tap_type.dart';
@@ -81,7 +80,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   static PlPlayerController? _instance;
   static PlPlayerController? _sharedInstance;
   static PlPlayerController? _foregroundPage;
-  static final inAppPip = InAppPipSession<PlPlayerController>();
 
   final bool usesInAppPip;
   bool _pageVisible = true;
@@ -91,7 +89,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   VoidCallback? _onInAppPipFinished;
 
   String? get videoDetailTag => _pageOwner?.tag;
-  bool get isInAppPip => identical(inAppPip.value, this);
   bool get handlesPageLifecycle => !usesInAppPip || _pageVisible;
   bool get _ownsPlayback => identical(_instance, this);
 
@@ -370,7 +367,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     return routeName == '/videoV' || routeName == '/liveRoom';
   }
 
-  void enterPip({bool autoEnter = false}) {
+  void enterPip({bool autoEnter = false, bool foreground = false}) {
     if (videoPlayerController case NativePlayer(:final state)) {
       if (Platform.isIOS) {
         if (videoController?.id.value case final textureId?) {
@@ -380,6 +377,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
             width: state.width == 0 ? width : state.width,
             height: state.height == 0 ? height : state.height,
             autoEnter: autoEnter,
+            foreground: foreground,
             state: _iosPipState(state),
           );
         }
@@ -588,7 +586,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   static Future<void>? playIfExists() {
     final player = _instance;
     if (player?.usesInAppPip == true) {
-      return player!.isInAppPip ? player.play() : player._pagePlay?.call();
+      return IOSPipHelper.isActiveFor(player!)
+          ? player.play()
+          : player._pagePlay?.call();
     }
     return _playCallBack?.call();
   }
@@ -606,7 +606,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   bool leavePagePlayback() {
     if (!usesInAppPip) return false;
-    if (!_pageVisible) return isInAppPip;
+    if (!_pageVisible) return IOSPipHelper.isActiveFor(this);
     _pageVisible = false;
     visible = false;
     if (identical(_foregroundPage, this)) _foregroundPage = null;
@@ -617,7 +617,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         playerStatus.isPlaying &&
         _videoPlayerController?.state.playing == true &&
         _videoController != null) {
-      inAppPip.show(this);
+      enterPip(foreground: true);
       return true;
     }
     if (_videoPlayerController?.state.playing == true) {
@@ -632,7 +632,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     visible = true;
     _foregroundPage = this;
     _instance ??= this;
-    inAppPip.reclaim(this);
+    if (IOSPipHelper.isActiveFor(this)) IOSPipHelper.dispose(this);
   }
 
   void releasePage({VoidCallback? onInAppPipFinished}) {
@@ -653,13 +653,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   }
 
   static void dismissInAppPip({bool replaced = false}) {
-    final player = inAppPip.value;
-    if (player == null) return;
-    inAppPip.reclaim(player);
-    player._finishInAppPip(replaced: replaced);
+    final owner = IOSPipHelper.owner;
+    if (owner == null) return;
+    IOSPipHelper.dispose(owner);
+    owner._finishInAppPip(replaced: replaced);
   }
 
   void _finishInAppPip({required bool replaced}) {
+    IOSPipHelper.dispose(this);
     if (!isLive && position.value > 0 && !playerStatus.isCompleted) {
       makeHeartBeat(position.value, type: .status);
     }
@@ -675,20 +676,14 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   void _claimPlayback(Player player) {
     if (_ownsPlayback || !_pageVisible || _playerCount == 0) return;
+    if (!player.state.playing || player.state.buffering) return;
     final previous = _instance;
-    final overlay = inAppPip.value;
-    if (!inAppPip.takeOver(
-      this,
-      playing: player.state.playing,
-      buffering: player.state.buffering,
-    )) {
-      return;
-    }
+    final pipOwner = IOSPipHelper.owner;
 
     _instance = this;
     if (Platform.isIOS && previous != null) IOSPipHelper.dispose(previous);
-    if (overlay != null && overlay != this) {
-      overlay._finishInAppPip(replaced: true);
+    if (pipOwner != null && pipOwner != this) {
+      pipOwner._finishInAppPip(replaced: true);
     } else if (previous?.videoPlayerController?.state.playing == true) {
       previous!.pause(isInterrupt: true);
     }
@@ -1126,7 +1121,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         _playCallBack?.call();
       } else if (_pageVisible) {
         _pagePlay?.call();
-      } else if (isInAppPip) {
+      } else if (IOSPipHelper.isActiveFor(this)) {
         play();
       }
     }
@@ -1174,7 +1169,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _claimPlayback(player);
     if (_ownsPlayback) WakelockPlus.enable();
     if (_isAutoEnterPip && (wasActive || _ownsPlayback)) {
-      if ((_isCurrVideoPage && handlesPageLifecycle) || isInAppPip) {
+      if ((_isCurrVideoPage && handlesPageLifecycle) ||
+          IOSPipHelper.isActiveFor(this)) {
         enterPip(autoEnter: true);
       } else {
         _disableAutoEnterPip();
@@ -1222,7 +1218,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           }
 
           makeHeartBeat(-1, type: .completed);
-          if (isInAppPip && !isLive) dismissInAppPip();
+          if (IOSPipHelper.isActiveFor(this) && !isLive) dismissInAppPip();
         }
       }),
 
@@ -1372,7 +1368,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
 
   /// 播放视频
   Future<void> play({bool repeat = false, bool hideControls = true}) async {
-    if (_playerCount == 0 || (!handlesPageLifecycle && !isInAppPip)) return;
+    if (_playerCount == 0 ||
+        (!handlesPageLifecycle && !IOSPipHelper.isActiveFor(this))) {
+      return;
+    }
     // 播放时自动隐藏控制条
     if (hideControls) controls = false;
     // repeat为true，将从头播放
@@ -1384,7 +1383,10 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (usesInAppPip && player == null) return;
     await player?.play();
 
-    if (_playerCount == 0 || (!handlesPageLifecycle && !isInAppPip)) return;
+    if (_playerCount == 0 ||
+        (!handlesPageLifecycle && !IOSPipHelper.isActiveFor(this))) {
+      return;
+    }
     audioSessionHandler?.setActive(true);
 
     playerStatus = .playing;
@@ -1813,7 +1815,6 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
 
     _playerCount = 0;
-    inAppPip.reclaim(this);
     if (identical(_foregroundPage, this)) _foregroundPage = null;
     if (identical(_sharedInstance, this)) _sharedInstance = null;
     if (removeSafeArea && (!usesInAppPip || _pageVisible)) {
