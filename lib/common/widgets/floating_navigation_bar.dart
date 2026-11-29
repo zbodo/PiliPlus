@@ -2,7 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'dart:io';
+
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 const double _kMaxLabelTextScaleFactor = 1.3;
@@ -90,9 +93,7 @@ class FloatingNavigationBar extends StatelessWidget {
     final indicatorSize = isVertical
         ? Size(width - 2 * _kIndicatorPaddingInt, _kVerticalItemHeight)
         : const Size(_kIndicatorWidth, _kIndicatorHeight);
-    final borderRadius = isVertical
-        ? BorderRadius.all(.circular(width / 2))
-        : _kBorderRadius;
+    final cornerRadius = isVertical ? width / 2 : _kNavigationHeight / 2;
 
     final children = <Widget>[
       for (int i = 0; i < destinations.length; i++)
@@ -121,35 +122,46 @@ class FloatingNavigationBar extends StatelessWidget {
         ),
     ];
 
+    final color = ElevationOverlay.applySurfaceTint(
+      backgroundColor ??
+          navigationBarTheme.backgroundColor ??
+          defaults.backgroundColor!,
+      surfaceTintColor ??
+          navigationBarTheme.surfaceTintColor ??
+          defaults.surfaceTintColor,
+      elevation ?? navigationBarTheme.elevation ?? defaults.elevation!,
+    );
+    final content = Padding(
+      padding: _kIndicatorPadding,
+      child: isVertical
+          ? Column(crossAxisAlignment: .stretch, children: children)
+          : Row(crossAxisAlignment: .stretch, children: children),
+    );
     final bar = SizedBox(
       height: isVertical
           ? destinations.length * _kVerticalItemHeight +
                 2 * _kIndicatorPaddingInt
           : _kNavigationHeight,
       width: isVertical ? width : destinations.length * _kIndicatorWidth,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: ElevationOverlay.applySurfaceTint(
-            backgroundColor ??
-                navigationBarTheme.backgroundColor ??
-                defaults.backgroundColor!,
-            surfaceTintColor ??
-                navigationBarTheme.surfaceTintColor ??
-                defaults.surfaceTintColor,
-            elevation ?? navigationBarTheme.elevation ?? defaults.elevation!,
-          ),
-          shape: RoundedSuperellipseBorder(
-            side: defaults.borderSide,
-            borderRadius: borderRadius,
-          ),
-        ),
-        child: Padding(
-          padding: _kIndicatorPadding,
-          child: isVertical
-              ? Column(crossAxisAlignment: .stretch, children: children)
-              : Row(crossAxisAlignment: .stretch, children: children),
-        ),
-      ),
+      child: Platform.isIOS
+          ? GlassContainer(
+              quality: GlassQuality.standard,
+              shape: LiquidRoundedSuperellipse(borderRadius: cornerRadius),
+              settings: LiquidGlassSettings(
+                glassColor: color.withValues(alpha: color.a * 0.5),
+              ),
+              child: content,
+            )
+          : DecoratedBox(
+              decoration: ShapeDecoration(
+                color: color,
+                shape: RoundedSuperellipseBorder(
+                  side: defaults.borderSide,
+                  borderRadius: .all(.circular(cornerRadius)),
+                ),
+              ),
+              child: content,
+            ),
     );
 
     if (isVertical) {

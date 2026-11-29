@@ -23,7 +23,7 @@ permissions:
 
 env:
   # 必须匹配通配符描述文件 8T6HQWVW59.com.xu.*
-  BUNDLE_ID: com.xu.piliplus
+  BUNDLE_ID: com.xu.liquidbili
   TEAM_ID: 8T6HQWVW59
   PROFILE_NAME: Xu AdHoc
 
@@ -84,11 +84,8 @@ jobs:
           rm -f "$RUNNER_TEMP/p.mobileprovision"
           security find-identity -v -p codesigning "$KC"
 
-      - name: Set bundle id
-        # 原工程是 com.example.piliplus，换成能匹配通配符描述文件的 id
-        run: |
-          sed -i '' "s/com\.example\.piliplus/$BUNDLE_ID/g" ios/Runner.xcodeproj/project.pbxproj
-          grep -c "$BUNDLE_ID" ios/Runner.xcodeproj/project.pbxproj
+      - name: Verify bundle id
+        run: grep -F "PRODUCT_BUNDLE_IDENTIFIER = $BUNDLE_ID;" ios/Runner.xcodeproj/project.pbxproj
 
       - name: Build xcarchive (unsigned)
         # 先不签名出 archive，签名在 export 阶段用 Ad Hoc 描述文件完成。
