@@ -116,12 +116,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                 crossAxisAlignment: .start,
                 children: [
                   NoTranslucentArea(
-                    child: _buildOwnerInfo(
-                      isLoading,
-                      isPortrait,
-                      isHorizontal,
-                      videoDetail,
-                    ),
+                    child: _buildOwnerInfo(isPortrait, videoDetail),
                   ),
                   const SizedBox(height: 8),
                   _buildTitle(isLoading, isHorizontal, videoDetail),
@@ -172,16 +167,13 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
                             ),
                           ),
                   ),
-                  // 点赞收藏转发 布局样式2
-                  if (!isHorizontal) ...[
-                    const SizedBox(height: 8),
-                    actionGrid(
-                      context,
-                      isLoading,
-                      introController,
-                      videoDetail.stat,
-                    ),
-                  ],
+                  const SizedBox(height: 8),
+                  actionGrid(
+                    context,
+                    isLoading,
+                    introController,
+                    videoDetail.stat,
+                  ),
                   // 合集
                   if (!isLoading &&
                       (isPortrait ||
@@ -710,12 +702,7 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
     return TextSpan(children: spanChildren);
   }
 
-  Widget _buildOwnerInfo(
-    bool isLoading,
-    bool isPortrait,
-    bool isHorizontal,
-    VideoDetailData videoDetail,
-  ) {
+  Widget _buildOwnerInfo(bool isPortrait, VideoDetailData videoDetail) {
     final mid = videoDetail.owner?.mid;
     return Row(
       children: [
@@ -754,17 +741,6 @@ class _UgcIntroPanelState extends State<UgcIntroPanel> {
             ),
           ),
           followButton(context),
-        ],
-        if (isHorizontal) ...[
-          const SizedBox(width: 10),
-          Expanded(
-            child: actionGrid(
-              context,
-              isLoading,
-              introController,
-              videoDetail.stat,
-            ),
-          ),
         ],
       ],
     );
