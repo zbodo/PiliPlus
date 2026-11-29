@@ -68,15 +68,12 @@ Widget buildSeekPreviewWidget(
       try {
         final data = plPlayerController.videoShot!.data;
 
-        final double scale = PlatformUtils.isDesktop
-            ? maxHeight > maxWidth
-                  ? 3
-                  : 4
-            : plPlayerController.isFullScreen.value &&
-                  !plPlayerController.isVertical
-            ? 4
-            : 3;
-        double height = 27 * scale;
+        // Scale the preview with the player area instead of a fixed size.
+        // Landscape uses a larger share of the height than portrait, where the
+        // player is tall and the preview would otherwise cover too much video.
+        final bool landscape = maxWidth > maxHeight;
+        final double ratio = landscape ? 0.36 : 0.22;
+        double height = clampDouble(maxHeight * ratio, 81, 260);
         final compatHeight = maxHeight - 140;
         if (compatHeight > 50) {
           height = math.min(height, compatHeight);
