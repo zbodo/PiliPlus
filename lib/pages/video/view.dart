@@ -947,8 +947,8 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     double width =
         clampDouble(maxHeight / contentWidth * 1.08, 0.5, 0.7) * contentWidth;
     if (contentWidth >= 560) {
-      // 侧栏宽度限制在 280~425pt，视频栏拿剩余全部。
-      width = contentWidth - clampDouble(contentWidth - width, 280, 425);
+      // 侧栏宽度限制在 340~425pt，视频栏拿剩余全部。
+      width = contentWidth - clampDouble(contentWidth - width, 340, 425);
     }
     final videoWidth = isFullScreen ? maxWidth : width;
     final double height = width / Style.aspectRatio16x9;
