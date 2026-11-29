@@ -659,6 +659,19 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     owner._finishInAppPip(replaced: replaced);
   }
 
+  /// Called when the user taps the system PiP window's restore button. Pops the
+  /// routes above the retained video/live page so that page is on top again.
+  /// Its `didPopNext` calls [revealPagePlayback], which tears down the native
+  /// PiP without finishing the session.
+  static void restoreInAppPip() {
+    final owner = IOSPipHelper.owner;
+    if (owner == null || owner._pageReleased) return;
+    Get.until(
+      (route) => route.isFirst || _isVideoPage(route.settings.name ?? ''),
+    );
+    if (!owner._pageVisible) owner.revealPagePlayback();
+  }
+
   void _finishInAppPip({required bool replaced}) {
     IOSPipHelper.dispose(this);
     if (!isLive && position.value > 0 && !playerStatus.isCompleted) {

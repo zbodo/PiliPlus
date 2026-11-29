@@ -35,6 +35,8 @@ abstract final class IOSPipHelper {
 
   static Future<void> _onMethodCall(MethodCall call) async {
     switch (call.method) {
+      case 'onRestore':
+        PlPlayerController.restoreInAppPip();
       case 'onStateChanged':
         final args = call.arguments as Map;
         _active.value = _owner != null && args['active'] as bool;

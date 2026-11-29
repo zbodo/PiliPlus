@@ -512,6 +512,7 @@ extension PipSession: AVPictureInPictureControllerDelegate {
       @escaping (Bool) -> Void
   ) {
     restoring = true
+    sendEvent("onRestore", nil)
     completionHandler(true)
   }
 
