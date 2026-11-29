@@ -942,17 +942,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     EdgeInsets padding,
     Offset? playerOrigin,
   ) {
+    // 先把屏宽扣掉左右安全区，后续都以这个"可用屏宽"为基准计算。
+    final contentWidth = maxWidth - padding.horizontal;
     double width =
-        clampDouble(maxHeight / maxWidth * 1.08, 0.5, 0.7) * maxWidth;
-    if (maxWidth >= 560) {
-      width = maxWidth - clampDouble(maxWidth - width, 280, 425);
-      // 右栏实际可用宽度要扣掉左右安全区。iPhone Duo 内屏横屏时右侧被系统
-      // 控件占掉一条，右栏会只剩约 200，这里保证至少 280，由视频让出宽度。
-      const minSidePanelWidth = 280.0;
-      final sidePanelWidth = maxWidth - width - padding.horizontal;
-      if (sidePanelWidth < minSidePanelWidth) {
-        width -= minSidePanelWidth - sidePanelWidth;
-      }
+        clampDouble(maxHeight / contentWidth * 1.08, 0.5, 0.7) * contentWidth;
+    if (contentWidth >= 560) {
+      // 侧栏宽度限制在 280~425pt，视频栏拿剩余全部。
+      width = contentWidth - clampDouble(contentWidth - width, 280, 425);
     }
     final videoWidth = isFullScreen ? maxWidth : width;
     final double height = width / Style.aspectRatio16x9;
@@ -1003,7 +999,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         Offstage(
           offstage: isFullScreen,
           child: SizedBox(
-            width: maxWidth - width - padding.horizontal,
+            width: contentWidth - width,
             height: maxHeight - padding.top,
             child: MiniScaffold(
               key: videoDetailController.childKey,
