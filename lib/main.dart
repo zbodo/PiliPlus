@@ -96,6 +96,7 @@ void main() async {
   ScaledWidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   if (Platform.isIOS) {
+    await PlatformUtils.detectLiquidGlassSupport();
     await LiquidGlassWidgets.initialize();
   }
   await _initAppPath();

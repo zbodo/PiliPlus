@@ -1,6 +1,7 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/font_utils.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoThemeData;
 import 'package:flutter/foundation.dart' show PlatformDispatcher;
@@ -90,7 +91,14 @@ abstract final class ThemeUtils {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        surfaceTintColor: isDark ? colorScheme.surfaceContainerHighest : null,
+        color: PlatformUtils.supportsLiquidGlass
+            ? colorScheme.surfaceContainer.withValues(alpha: 0.90)
+            : null,
+        surfaceTintColor: PlatformUtils.supportsLiquidGlass
+            ? Colors.transparent
+            : isDark
+            ? colorScheme.surfaceContainerHighest
+            : null,
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -209,7 +217,11 @@ abstract final class ThemeUtils {
       navigationRailTheme: theme.navigationRailTheme.copyWith(
         backgroundColor: Colors.black,
       ),
-      popupMenuTheme: theme.popupMenuTheme.copyWith(color: color),
+      popupMenuTheme: theme.popupMenuTheme.copyWith(
+        color: PlatformUtils.supportsLiquidGlass
+            ? color.withValues(alpha: 0.90)
+            : color,
+      ),
       colorScheme: colorScheme.copyWith(
         primary: colorScheme.primary.darken(0.1),
         onPrimary: colorScheme.onPrimary.darken(0.1),

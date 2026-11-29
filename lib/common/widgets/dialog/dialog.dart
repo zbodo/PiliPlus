@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/widgets/dialog/glass_alert_dialog.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +11,7 @@ Future<bool> showConfirmDialog({
 }) async {
   return await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
+        builder: (context) => GlassAlertDialog(
           title: title,
           content: content,
           actions: [

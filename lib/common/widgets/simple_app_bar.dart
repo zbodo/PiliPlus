@@ -1,4 +1,6 @@
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
@@ -29,10 +31,15 @@ class SimpleAppBar extends StatelessWidget {
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: brightness.reverse,
       ),
-      child: ColoredBox(
-        color: backgroundColor,
-        child: SizedBox(height: height, width: .infinity),
-      ),
+      child: PlatformUtils.supportsLiquidGlass && height > 0
+          ? GlassSurface(
+              color: backgroundColor,
+              child: SizedBox(height: height, width: .infinity),
+            )
+          : ColoredBox(
+              color: backgroundColor,
+              child: SizedBox(height: height, width: .infinity),
+            ),
     );
   }
 }

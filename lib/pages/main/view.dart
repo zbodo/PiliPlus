@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/floating_navigation_bar.dart';
 import 'package:PiliPlus/common/widgets/flutter/pop_scope.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/main_layout.dart';
 import 'package:PiliPlus/common/widgets/route_aware_mixin.dart';
@@ -217,6 +218,7 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget? get _bottomNav {
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
+      final glass = PlatformUtils.supportsLiquidGlass;
       if (_dockRight) {
         // 下边距由 MainLayout 的 dockBottomInset 提供，这样避让摄像头时能精确计算。
         bottomNav = Obx(
@@ -257,6 +259,8 @@ class _MainAppState extends PopScopeState<MainApp>
       } else if (_mainController.enableMYBar) {
         bottomNav = Obx(
           () => NavigationBar(
+            backgroundColor: glass ? Colors.transparent : null,
+            surfaceTintColor: glass ? Colors.transparent : null,
             maintainBottomViewPadding: true,
             onDestinationSelected: _mainController.setIndex,
             selectedIndex: _mainController.selectedIndex.value,
@@ -274,6 +278,7 @@ class _MainAppState extends PopScopeState<MainApp>
       } else {
         bottomNav = Obx(
           () => BottomNavigationBar(
+            backgroundColor: glass ? Colors.transparent : null,
             currentIndex: _mainController.selectedIndex.value,
             onTap: _mainController.setIndex,
             iconSize: 16,
@@ -290,6 +295,18 @@ class _MainAppState extends PopScopeState<MainApp>
                 )
                 .toList(),
           ),
+        );
+      }
+
+      if (glass && !_mainController.floatingNavBar) {
+        final theme = Theme.of(context);
+        bottomNav = GlassSurface(
+          color: _mainController.enableMYBar
+              ? theme.navigationBarTheme.backgroundColor ??
+                    _colorScheme.surfaceContainer
+              : theme.bottomNavigationBarTheme.backgroundColor ??
+                    _colorScheme.surface,
+          child: bottomNav,
         );
       }
 

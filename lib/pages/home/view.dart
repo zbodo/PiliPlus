@@ -1,5 +1,6 @@
 import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/custom_height_widget.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/common/widgets/scroll_physics.dart' show tabBarView;
 import 'package:PiliPlus/pages/common/common_page.dart';
@@ -8,6 +9,7 @@ import 'package:PiliPlus/pages/main/controller.dart';
 import 'package:PiliPlus/pages/mine/controller.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:get/get.dart';
 import 'package:material_design_icons_flutter/material_design_icons_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,7 +110,7 @@ class _HomePageState extends CommonPageState<HomePage>
   }
 
   Widget userAndSearchHorizontal() {
-    return SizedBox(
+    final controls = SizedBox(
       height: 42,
       child: Row(
         children: [
@@ -126,11 +128,14 @@ class _HomePageState extends CommonPageState<HomePage>
         ],
       ),
     );
+    return PlatformUtils.supportsLiquidGlass
+        ? GlassSurface(color: _colorScheme.surface, radius: 18, child: controls)
+        : controls;
   }
 
   Widget customAppBar() {
     const padding = EdgeInsets.fromLTRB(14, 6, 14, 0);
-    final child = Row(
+    final controls = Row(
       children: [
         searchBar(),
         const SizedBox(width: 4),
@@ -139,6 +144,9 @@ class _HomePageState extends CommonPageState<HomePage>
         userAvatar(colorScheme: _colorScheme, mainController: _mainController),
       ],
     );
+    final child = PlatformUtils.supportsLiquidGlass
+        ? GlassSurface(color: _colorScheme.surface, child: controls)
+        : controls;
     if (_homeController.hideTopBar) {
       if (_mainController.barOffset case final barOffset?) {
         return Obx(

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:PiliPlus/common/widgets/dialog/glass_alert_dialog.dart';
 import 'package:PiliPlus/http/browser_ua.dart';
 import 'package:PiliPlus/http/constants.dart';
 import 'package:PiliPlus/http/video.dart';
@@ -33,7 +34,7 @@ class SelectDialog<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final titleMedium = TextTheme.of(context).titleMedium!;
-    return AlertDialog(
+    return GlassAlertDialog(
       clipBehavior: Clip.hardEdge,
       title: Text(title),
       constraints: subtitleBuilder != null

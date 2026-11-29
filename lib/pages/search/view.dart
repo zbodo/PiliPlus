@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:PiliPlus/common/widgets/dialog/export_import.dart';
 import 'package:PiliPlus/common/widgets/disabled_icon.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/loading_widget/http_error.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/sliver_wrap.dart';
@@ -12,6 +13,7 @@ import 'package:PiliPlus/pages/search/controller.dart';
 import 'package:PiliPlus/pages/search/widgets/hot_keyword.dart';
 import 'package:PiliPlus/pages/search/widgets/search_text.dart';
 import 'package:PiliPlus/utils/em.dart' show Em;
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/utils.dart';
@@ -55,8 +57,12 @@ class _SearchPageState extends State<SearchPage> {
         ? _buildHotSearch(isTrending: false)
         : null;
 
+    final glass = PlatformUtils.supportsLiquidGlass;
+    final barColor =
+        theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
+    final appBar = _buildAppBar(glass ? barColor.withValues(alpha: 0) : null);
     return SimpleScaffold(
-      appBar: _buildAppBar,
+      appBar: glass ? GlassSurface(color: barColor, child: appBar) : appBar,
       body: Padding(
         padding: .only(left: padding.left, right: padding.right),
         child: ViewInsetsSafeArea(
@@ -84,7 +90,9 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  PreferredSizeWidget get _buildAppBar => AppBar(
+  AppBar _buildAppBar(Color? backgroundColor) => AppBar(
+    backgroundColor: backgroundColor,
+    surfaceTintColor: backgroundColor == null ? null : Colors.transparent,
     shape: Border(
       bottom: BorderSide(
         color: theme.dividerColor.withValues(alpha: 0.08),

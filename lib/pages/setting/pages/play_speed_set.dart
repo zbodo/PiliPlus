@@ -1,10 +1,12 @@
 import 'dart:math';
 
 import 'package:PiliPlus/common/widgets/flutter/list_tile.dart';
+import 'package:PiliPlus/common/widgets/glass_surface.dart';
 import 'package:PiliPlus/common/widgets/scaffold/simple_scaffold.dart';
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
 import 'package:PiliPlus/pages/setting/widgets/switch_item.dart';
 import 'package:PiliPlus/utils/filtering_text.dart';
+import 'package:PiliPlus/utils/platform_utils.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -113,8 +115,10 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
 
   // 设定倍速弹窗
   void showBottomSheet(ThemeData theme, int index) {
+    final glass = PlatformUtils.supportsLiquidGlass;
     showModalBottomSheet(
       context: context,
+      backgroundColor: glass ? Colors.transparent : null,
       useSafeArea: true,
       isScrollControlled: true,
       clipBehavior: Clip.hardEdge,
@@ -122,7 +126,7 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
         maxWidth: min(640, MediaQuery.shortestSideOf(context)),
       ),
       builder: (context) {
-        return Column(
+        final content = Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 10),
@@ -147,6 +151,16 @@ class _PlaySpeedPageState extends State<PlaySpeedPage> {
             SizedBox(height: 25 + MediaQuery.viewPaddingOf(context).bottom),
           ],
         );
+        final sheetTheme = theme.bottomSheetTheme;
+        return glass
+            ? GlassSurface(
+                color:
+                    sheetTheme.modalBackgroundColor ??
+                    sheetTheme.backgroundColor ??
+                    theme.colorScheme.surfaceContainerHigh,
+                child: Material(type: .transparency, child: content),
+              )
+            : content;
       },
     );
   }
