@@ -204,9 +204,9 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   void _setPlayCallBack() {
-    PlPlayerController.setPlayCallBack(
+    videoDetailController.plPlayerController.registerPagePlayback(
       playCallBack,
-      playOwner: (tag: heroTag, type: introController.runtimeType),
+      (tag: heroTag, type: introController.runtimeType),
     );
   }
 
@@ -360,12 +360,27 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     if (!videoDetailController.plPlayerController.isCloseAll) {
-      videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
-      if (plPlayerController != null) {
-        videoDetailController.makeHeartBeat();
-        plPlayerController!.dispose();
+      final player = videoDetailController.plPlayerController;
+      if (plPlayerController != null) videoDetailController.makeHeartBeat();
+      if (player.usesInAppPip) {
+        final tag = videoDetailController.heroTag;
+        final saveProgress = videoDetailController.inAppPipProgressSaver();
+        player.releasePage(
+          onInAppPipFinished: () {
+            saveProgress?.call();
+            videoPlayerServiceHandler?.onVideoDetailDispose(
+              tag,
+              keepPlaybackState: true,
+            );
+          },
+        );
       } else {
-        PlPlayerController.updatePlayCount();
+        videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
+        if (plPlayerController != null) {
+          player.dispose();
+        } else {
+          PlPlayerController.updatePlayCount();
+        }
       }
     }
     removeObserverMobile(this);
@@ -387,18 +402,20 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     introController.cancelTimer();
 
+    final player = videoDetailController.plPlayerController;
+    if (!player.usesInAppPip) videoDetailController.videoState.value = false;
     videoDetailController
-      ..videoState.value = false
       ..cancelBlockListener()
       ..playerStatus = plPlayerController?.playerStatus
       ..brightness = plPlayerController?.brightness.value;
     if (plPlayerController != null) {
       videoDetailController.makeHeartBeat();
-      plPlayerController!
+      player
         ..removeStatusLister(playerListener)
-        ..removePositionListener(positionListener)
-        ..pause();
+        ..removePositionListener(positionListener);
+      if (!player.usesInAppPip) player.pause();
     }
+    player.leavePagePlayback();
   }
 
   @override
@@ -414,10 +431,13 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
     addObserverMobile(this);
 
+    final player = videoDetailController.plPlayerController
+      ..revealPagePlayback();
     plPlayerController?.isLive = false;
-    if (videoDetailController.plPlayerController.playerStatus.isPlaying &&
+    if (!player.usesInAppPip &&
+        player.playerStatus.isPlaying &&
         videoDetailController.playerStatus != PlayerStatus.playing) {
-      videoDetailController.plPlayerController.pause();
+      player.pause();
     }
 
     _setPlayCallBack();
@@ -445,6 +465,15 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController
       ?..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
+    if (player.usesInAppPip) {
+      if (player.videoPlayerController case final nativePlayer?) {
+        positionListener(nativePlayer.state.position);
+      }
+      if (player.enableBlock && videoDetailController.videoState.value) {
+        videoDetailController.initSkip();
+      }
+      return;
+    }
     if (videoDetailController.autoPlay) {
       videoDetailController.playerInit(
         autoplay: videoDetailController.playerStatus?.isPlaying ?? false,

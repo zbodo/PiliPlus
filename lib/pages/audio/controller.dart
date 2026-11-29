@@ -441,6 +441,9 @@ class AudioController extends GetxController
       }),
       stream.playing.listen((playing) {
         if (playing) {
+          if (player?.state.buffering == false) {
+            PlPlayerController.dismissInAppPip(replaced: true);
+          }
           animController.forward();
           _playerStatus = .playing;
           _stopStatusTimer();
@@ -452,6 +455,9 @@ class AudioController extends GetxController
         }
       }),
       stream.buffering.listen((bool buffering) {
+        if (!buffering && player?.state.playing == true) {
+          PlPlayerController.dismissInAppPip(replaced: true);
+        }
         if (!_playerStatus.isCompleted) {
           _stopStatusTimer();
           _updatePlaybackState();

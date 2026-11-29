@@ -343,16 +343,24 @@ class VideoPlayerServiceHandler extends BaseAudioHandler with SeekHandler {
         return;
     }
     _item.add(mediaItem);
-    setMediaItem(mediaItem);
+    final activeTag = PlPlayerController.instance?.videoDetailTag;
+    if (activeTag == null || activeTag == herotag) setMediaItem(mediaItem);
   }
 
-  void onVideoDetailDispose(String herotag) {
+  void selectVideoDetail(String tag) {
+    if (!enableBackgroundPlay) return;
+    _lastConfig = null;
+    _lastPos = null;
+    mediaItem.add(_item.lastWhereOrNull((item) => item.id.endsWith(tag)));
+  }
+
+  void onVideoDetailDispose(String herotag, {bool keepPlaybackState = false}) {
     if (!enableBackgroundPlay) return;
 
     if (_item.isNotEmpty) {
       _item.removeWhere((item) => item.id.endsWith(herotag));
     }
-    if (_item.isNotEmpty) {
+    if (_item.isNotEmpty && !keepPlaybackState) {
       setMediaItem(_item.last);
       playbackState.add(
         playbackState.value.copyWith(processingState: .ready, playing: false),

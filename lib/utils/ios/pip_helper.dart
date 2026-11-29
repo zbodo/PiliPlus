@@ -1,5 +1,6 @@
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
-import 'package:flutter/foundation.dart' show kDebugMode, debugPrint;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, ValueNotifier, kDebugMode, debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -10,13 +11,16 @@ abstract final class IOSPipHelper {
 
   static bool isAvailable = false;
 
-  /// Whether the PiP window is shown or about to be shown.
-  static bool isActive = false;
-
+  static final _active = ValueNotifier(false);
+  static ValueListenable<bool> get active => _active;
+  static PlPlayerController? _owner;
   static bool _autoEnter = false;
 
-  /// Whether the native side needs playback state updates.
-  static bool get needsUpdate => isActive || _autoEnter;
+  static bool isActiveFor(PlPlayerController player) =>
+      identical(_owner, player) && _active.value;
+
+  static bool needsUpdate(PlPlayerController player) =>
+      identical(_owner, player) && (_active.value || _autoEnter);
 
   static Future<void> init() async {
     _channel.setMethodCallHandler(_onMethodCall);
@@ -31,7 +35,7 @@ abstract final class IOSPipHelper {
     switch (call.method) {
       case 'onStateChanged':
         final args = call.arguments as Map;
-        isActive = args['active'] as bool;
+        _active.value = _owner != null && args['active'] as bool;
         final isResumed =
             WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
         if (args['error'] != null && isResumed) {
@@ -39,19 +43,20 @@ abstract final class IOSPipHelper {
         }
         // Closing the PiP window in background stops playback, as on Android.
         if (args['closed'] == true && !isResumed) {
-          if (PlPlayerController.instance case final ctr?
-              when !ctr.continuePlayInBackground.value) {
-            PlPlayerController.pauseIfExists();
+          if (_owner case final ctr?
+              when !ctr.continuePlayInBackground.value &&
+                  ctr.playerStatus.isPlaying) {
+            ctr.pause();
           }
         }
       case 'setPlaying':
         if (call.arguments as bool) {
-          PlPlayerController.playIfExists();
-        } else {
-          PlPlayerController.pauseIfExists();
+          _owner?.play();
+        } else if (_owner case final ctr? when ctr.playerStatus.isPlaying) {
+          ctr.pause();
         }
       case 'skip':
-        if (PlPlayerController.instance case final ctr?) {
+        if (_owner case final ctr?) {
           ctr.seekTo(
             Duration(
               milliseconds:
@@ -65,12 +70,17 @@ abstract final class IOSPipHelper {
   /// Enters PiP, or arms entering it automatically when the app goes to
   /// background if [autoEnter] is `true`.
   static void enter(
+    PlPlayerController owner,
     int textureId, {
     required int? width,
     required int? height,
     required bool autoEnter,
     required Map<String, Object> state,
   }) {
+    if (!identical(_owner, owner)) {
+      if (_owner case final previous?) dispose(previous);
+      _owner = owner;
+    }
     if (autoEnter) _autoEnter = true;
     _channel.invokeMethod('enter', {
       'textureId': textureId,
@@ -85,15 +95,18 @@ abstract final class IOSPipHelper {
     _channel.invokeMethod('update', state);
   }
 
-  static void disableAutoEnter() {
-    if (_autoEnter) {
+  static void disableAutoEnter(PlPlayerController owner) {
+    if (identical(_owner, owner) && _autoEnter) {
       _autoEnter = false;
       _channel.invokeMethod('disableAutoEnter');
     }
   }
 
-  static void dispose() {
+  static void dispose(PlPlayerController owner) {
+    if (!identical(_owner, owner)) return;
+    _owner = null;
     _autoEnter = false;
+    _active.value = false;
     _channel.invokeMethod('dispose');
   }
 }

@@ -116,9 +116,9 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   }
 
   void _setPlayCallBack() {
-    PlPlayerController.setPlayCallBack(
+    plPlayerController.registerPagePlayback(
       plPlayerController.play,
-      playOwner: _playOwner,
+      _playOwner,
     );
   }
 
@@ -158,6 +158,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   @override
   void didPopNext() {
     addObserverMobile(this);
+    plPlayerController.revealPagePlayback();
     _onPopNext();
     super.didPopNext();
   }
@@ -169,6 +170,11 @@ class _LiveRoomPageState extends State<LiveRoomPage>
     }
     plPlayerController.danmakuController = liveController.danmakuController;
     _setPlayCallBack();
+    if (plPlayerController.usesInAppPip) {
+      plPlayerController.addStatusLister(playerListener);
+      if (plPlayerController.playerStatus.isPlaying) playerListener(.playing);
+      return;
+    }
     liveController.startService(startDM: false);
     if (plPlayerController.playerStatus.isPlaying &&
         plPlayerController.cid == null) {
@@ -196,6 +202,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       ..danmakuController?.clear()
       ..stopService()
       ..isPlaying = plPlayerController.playerStatus.isPlaying;
+    plPlayerController.leavePagePlayback();
     super.didPushNext();
   }
 
@@ -214,14 +221,24 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   @override
   void dispose() {
     removeObserverMobile(this);
-    videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
     if (Platform.isAndroid && !plPlayerController.setSystemBrightness) {
       ScreenBrightnessPlatform.instance.resetApplicationScreenBrightness();
     }
-    PlPlayerController.setPlayCallBack(null);
-    plPlayerController
-      ..removeStatusLister(playerListener)
-      ..dispose();
+    plPlayerController.removeStatusLister(playerListener);
+    if (plPlayerController.usesInAppPip) {
+      final tag = heroTag;
+      plPlayerController.releasePage(
+        onInAppPipFinished: () =>
+            videoPlayerServiceHandler?.onVideoDetailDispose(
+              tag,
+              keepPlaybackState: true,
+            ),
+      );
+    } else {
+      videoPlayerServiceHandler?.onVideoDetailDispose(heroTag);
+      PlPlayerController.setPlayCallBack(null);
+      plPlayerController.dispose();
+    }
     Get.delete<LiveEmotePanelController>(tag: liveController.roomId.toString());
     for (final e in LiveContributionRankType.values) {
       Get.delete<ContributionRankController>(
