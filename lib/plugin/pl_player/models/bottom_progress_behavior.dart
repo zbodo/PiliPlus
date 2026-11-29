@@ -10,4 +10,7 @@ enum BtmProgressBehavior implements EnumWithLabel {
   @override
   final String label;
   const BtmProgressBehavior(this.label);
+
+  bool get isPersistentInFullscreen =>
+      this == alwaysShow || this == onlyShowFullScreen;
 }

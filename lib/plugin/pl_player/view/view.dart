@@ -48,6 +48,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/persistent_progress_bar_position.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
@@ -59,6 +60,7 @@ import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/ios/pip_helper.dart';
+import 'package:PiliPlus/utils/ios/reserved_regions.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/path_utils.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -255,6 +257,10 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
   void initState() {
     super.initState();
     addObserverMobile(this);
+    if (!plPlayerController.isLive &&
+        plPlayerController.progressType.isPersistentInFullscreen) {
+      unawaited(ReservedRegions.observeBottomCornerRadii());
+    }
 
     _controlsListener = plPlayerController.showControls.listen(
       _onControlChanged,
@@ -1683,15 +1689,11 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
         /// 进度条 live模式下禁用
         if (!isLive)
-          Positioned(
-            bottom: -2.2,
-            // 全屏时进度条两端会落在屏幕圆角里，和控制栏一样避让左右安全区。
-            left: isFullScreen && !plPlayerController.removeSafeArea
-                ? MediaQuery.viewPaddingOf(context).left
-                : 0,
-            right: isFullScreen && !plPlayerController.removeSafeArea
-                ? MediaQuery.viewPaddingOf(context).right
-                : 0,
+          PersistentProgressBarPosition(
+            isFullScreen: isFullScreen,
+            removeSafeArea: plPlayerController.removeSafeArea,
+            behavior: plPlayerController.progressType,
+            uiScale: plPlayerController.uiScale,
             child: Obx(
               () {
                 final showControls = plPlayerController.showControls.value;

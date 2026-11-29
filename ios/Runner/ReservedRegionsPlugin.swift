@@ -15,6 +15,8 @@ final class ReservedRegionsPlugin: NSObject, FlutterPlugin {
 
   private let channel: FlutterMethodChannel
   private weak var observer: UIView?
+  private weak var cornerObserver: UIView?
+  private var observingCorners = false
 
   init(channel: FlutterMethodChannel) {
     self.channel = channel
@@ -44,6 +46,16 @@ final class ReservedRegionsPlugin: NSObject, FlutterPlugin {
       }
       installObserver(on: view)
       result(true)
+    case "observeBottomCornerRadii":
+      if #available(iOS 26.0, *), !observingCorners {
+        observingCorners = true
+        NotificationCenter.default.addObserver(
+          self, selector: #selector(keyWindowChanged(_:)),
+          name: UIWindow.didBecomeKeyNotification, object: nil
+        )
+        if let window = Self.keyWindows.first { installCornerObserver(on: window) }
+      }
+      result(nil)
     case "cornerSafeArea":
       // 圆角适应后的安全区，返回 [top, left, bottom, right]。
       guard #available(iOS 26.0, *), let view = Self.rootView() else {
@@ -93,16 +105,55 @@ final class ReservedRegionsPlugin: NSObject, FlutterPlugin {
       .map { [$0.frame.minX, $0.frame.minY, $0.frame.maxX, $0.frame.maxY].map(Double.init) }
   }
 
-  private static func rootView() -> UIView? {
-    for scene in UIApplication.shared.connectedScenes {
-      guard let windowScene = scene as? UIWindowScene else { continue }
-      if let view = windowScene.windows.first(where: { $0.isKeyWindow })?
-        .rootViewController?.view
-      {
-        return view
-      }
+  @objc private func keyWindowChanged(_ notification: Notification) {
+    if #available(iOS 26.0, *), let window = notification.object as? UIWindow {
+      installCornerObserver(on: window)
     }
-    return nil
+  }
+
+  @available(iOS 26.0, *)
+  private func installCornerObserver(on window: UIWindow) {
+    if cornerObserver?.superview === window { return }
+    cornerObserver?.removeFromSuperview()
+    let view = BottomCornerObserverView(frame: window.bounds)
+    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    view.isUserInteractionEnabled = false
+    view.backgroundColor = .clear
+    view.cornerConfiguration = .corners(radius: .containerConcentric())
+    view.onChange = { [weak self] radii in
+      self?.channel.invokeMethod("bottomCornerRadiiChanged", arguments: radii)
+    }
+    window.addSubview(view)
+    cornerObserver = view
+    view.setNeedsLayout()
+  }
+
+  private static var keyWindows: [UIWindow] {
+    UIApplication.shared.connectedScenes.compactMap {
+      ($0 as? UIWindowScene)?.windows.first(where: \.isKeyWindow)
+    }
+  }
+
+  private static func rootView() -> UIView? {
+    keyWindows.lazy.compactMap { $0.rootViewController?.view }.first
+  }
+}
+
+@available(iOS 26.0, *)
+private final class BottomCornerObserverView: UIView {
+  var onChange: (([Double]) -> Void)?
+  private var lastRadii: [Double]?
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    // UIKit invalidates layout when a radius read here changes.
+    let radii = [
+      Double(effectiveRadius(corner: .bottomLeft)),
+      Double(effectiveRadius(corner: .bottomRight)),
+    ]
+    guard radii != lastRadii else { return }
+    lastRadii = radii
+    onChange?(radii)
   }
 }
 

@@ -23,7 +23,11 @@ abstract final class ReservedRegions {
   /// 最新的 occlusion 区域，Flutter 逻辑像素（已除以 uiScale），frame 已含系统 margins。
   static final regions = ValueNotifier<List<Rect>>(const []);
 
+  /// Bottom-left and bottom-right corner radii in UIKit points.
+  static final bottomCornerRadii = ValueNotifier<EdgeInsets>(EdgeInsets.zero);
+
   static bool _started = false;
+  static bool _observingCorners = false;
   static double _scale = 1.0;
   static List<List<double>> _raw = const [];
 
@@ -40,6 +44,20 @@ abstract final class ReservedRegions {
     } catch (e) {
       _started = false;
       if (kDebugMode) debugPrint('ReservedRegions.start: $e');
+    }
+  }
+
+  static Future<void> observeBottomCornerRadii() async {
+    if (!Platform.isIOS || _observingCorners) return;
+    _observingCorners = true;
+    _channel.setMethodCallHandler(_onCall);
+    try {
+      await _channel.invokeMethod<void>('observeBottomCornerRadii');
+    } catch (e) {
+      _observingCorners = false;
+      if (kDebugMode) {
+        debugPrint('ReservedRegions.observeBottomCornerRadii: $e');
+      }
     }
   }
 
@@ -71,6 +89,12 @@ abstract final class ReservedRegions {
   static Future<void> _onCall(MethodCall call) async {
     if (call.method == 'changed') {
       _apply((call.arguments as List?)?.cast<List<Object?>>());
+    } else if (call.arguments case [final num left, final num right]
+        when call.method == 'bottomCornerRadiiChanged') {
+      bottomCornerRadii.value = EdgeInsets.only(
+        left: left.toDouble(),
+        right: right.toDouble(),
+      );
     }
   }
 
