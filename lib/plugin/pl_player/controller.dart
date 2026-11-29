@@ -53,7 +53,7 @@ import 'package:PiliPlus/utils/utils.dart';
 import 'package:archive/archive.dart' show getCrc32;
 import 'package:canvas_danmaku/canvas_danmaku.dart';
 import 'package:easy_debounce/easy_throttle.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/services.dart'
     show DeviceOrientation, HapticFeedback, KeyDownEvent;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
@@ -371,6 +371,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     if (videoPlayerController case NativePlayer(:final state)) {
       if (Platform.isIOS) {
         if (videoController?.id.value case final textureId?) {
+          debugPrint(
+            '[PIPDBG] enter foreground=$foreground playerStatus=$playerStatus isBuffering=${isBuffering.value} isPlayingNative=${_videoPlayerController?.state.playing} pos=${position.value}',
+          );
           IOSPipHelper.enter(
             this,
             textureId,

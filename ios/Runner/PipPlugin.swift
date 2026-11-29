@@ -249,6 +249,7 @@ private final class PipSession: NSObject {
   }
 
   func update(_ args: [String: Any]) {
+    NSLog("[PIPDBG] update isPlaying=%@ buffering=%@ speed=%f position=%@", String(describing: args["isPlaying"]), String(describing: args["isBuffering"]), (args["speed"] as? NSNumber)?.doubleValue ?? -1, String(describing: args["position"]))
     if let value = args["isPlaying"] as? Bool { isPlaying = value }
     if let value = args["isLive"] as? Bool { isLive = value }
     if let value = (args["duration"] as? NSNumber)?.int64Value {
@@ -263,6 +264,7 @@ private final class PipSession: NSObject {
         anchorTime: CMTime(value: position, timescale: 1000),
         immediateSourceTime: CMClockGetTime(CMClockGetHostTimeClock())
       )
+      NSLog("[PIPDBG] timebase rate=%f", (isPlaying && !isBuffering) ? speed : 0)
     }
     controller.invalidatePlaybackState()
   }
@@ -271,6 +273,7 @@ private final class PipSession: NSObject {
   /// started, so that the video only plays in the PiP window, as on Android
   /// where the whole activity becomes the window.
   func start(foreground: Bool) {
+    NSLog("[PIPDBG] start foreground=%@ active=%@", String(describing: foreground), String(describing: controller.isPictureInPictureActive))
     guard !controller.isPictureInPictureActive else { return }
     pendingStart = true
     backgroundOnStart = !foreground

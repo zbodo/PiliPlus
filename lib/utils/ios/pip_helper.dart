@@ -60,6 +60,7 @@ abstract final class IOSPipHelper {
           }
         }
       case 'setPlaying':
+        debugPrint('[PIPDBG] native setPlaying=${call.arguments}');
         if (call.arguments as bool) {
           _owner?.play();
         } else if (_owner case final ctr? when ctr.playerStatus.isPlaying) {
