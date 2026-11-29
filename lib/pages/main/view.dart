@@ -83,10 +83,15 @@ class _MainAppState extends PopScopeState<MainApp>
     }
     _mainController.dockRight = _dockRight;
     _refreshCameraRects();
+    _refreshCornerInsets();
   }
 
   /// iPhone Duo 被系统占用的区域（摄像头、状态栏等）；其他设备恒为空。
   List<Rect> get _cameraRects => ReservedRegions.regions.value;
+
+  /// 圆角适应后的安全区（含屏幕圆角避让），Duo 横屏 dockRight 场景用它的
+  /// left/top 让内容避开屏幕四角圆角。
+  EdgeInsets _cornerInsets = EdgeInsets.zero;
 
   void _onRegionsChanged() {
     if (mounted) setState(() {});
@@ -97,6 +102,15 @@ class _MainAppState extends PopScopeState<MainApp>
       return;
     }
     ReservedRegions.start(scale: Pref.uiScale);
+  }
+
+  void _refreshCornerInsets() {
+    if (!Platform.isIOS || !_dockRight) return;
+    ReservedRegions.readCornerSafeArea(scale: Pref.uiScale).then((v) {
+      if (mounted && v != _cornerInsets) {
+        setState(() => _cornerInsets = v);
+      }
+    });
   }
 
   @override
@@ -424,10 +438,11 @@ class _MainAppState extends PopScopeState<MainApp>
     if (_dockRight && !_mainController.useBottomNav) {
       // 横屏停靠：不要左侧栏。导航 tab 在右侧系统区域，
       // 头像/消息/搜索由首页放在标签栏左侧。
+      // left/top 用圆角适应后的安全区，避免内容贴到屏幕四角圆角。
       bottomNav = _bottomNav;
       padding = .only(
-        top: _padding.top,
-        left: _padding.left,
+        top: math.max(_padding.top, _cornerInsets.top),
+        left: math.max(_padding.left, _cornerInsets.left),
         right: _padding.right,
       );
     } else if (_mainController.useBottomNav) {

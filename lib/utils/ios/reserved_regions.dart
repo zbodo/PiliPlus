@@ -1,6 +1,8 @@
 import 'dart:io' show Platform;
 import 'dart:ui' show Rect;
 
+import 'package:flutter/painting.dart' show EdgeInsets;
+
 import 'package:flutter/foundation.dart'
     show ValueNotifier, debugPrint, kDebugMode, listEquals;
 import 'package:flutter/services.dart' show MethodCall, MethodChannel;
@@ -38,6 +40,25 @@ abstract final class ReservedRegions {
     } catch (e) {
       _started = false;
       if (kDebugMode) debugPrint('ReservedRegions.start: $e');
+    }
+  }
+
+  /// 圆角适应后的安全区（含竖栏、状态栏、屏幕圆角避让等），
+  /// 单位 Flutter 逻辑像素。每次调用都实时读取，因为屏幕方向变化会影响它。
+  static Future<EdgeInsets> readCornerSafeArea({double scale = 1.0}) async {
+    if (!Platform.isIOS) return EdgeInsets.zero;
+    try {
+      final c = await _channel.invokeListMethod<num>('cornerSafeArea');
+      if (c == null || c.length != 4) return EdgeInsets.zero;
+      return EdgeInsets.fromLTRB(
+        c[1] / scale,
+        c[0] / scale,
+        c[3] / scale,
+        c[2] / scale,
+      );
+    } catch (e) {
+      if (kDebugMode) debugPrint('ReservedRegions.readCornerSafeArea: $e');
+      return EdgeInsets.zero;
     }
   }
 

@@ -44,6 +44,13 @@ final class ReservedRegionsPlugin: NSObject, FlutterPlugin {
       }
       installObserver(on: view)
       result(true)
+    case "cornerSafeArea":
+      // 圆角适应后的安全区，返回 [top, left, bottom, right]。
+      guard #available(iOS 26.0, *), let view = Self.rootView() else {
+        result([0.0, 0.0, 0.0, 0.0])
+        return
+      }
+      result(Self.cornerSafeAreaInsets(of: view))
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -61,6 +68,22 @@ final class ReservedRegionsPlugin: NSObject, FlutterPlugin {
     }
     root.addSubview(view)
     observer = view
+  }
+
+  @available(iOS 26.0, *)
+  private static func cornerSafeAreaInsets(of view: UIView) -> [Double] {
+    func insets(_ axis: UIView.LayoutRegion.AdaptivityAxis?) -> UIEdgeInsets {
+      view.edgeInsets(for: .safeArea(cornerAdaptation: axis))
+    }
+
+    let h = insets(.horizontal)
+    let v = insets(.vertical)
+    return [
+      max(h.top, v.top),
+      max(h.left, v.left),
+      max(h.bottom, v.bottom),
+      max(h.right, v.right),
+    ].map(Double.init)
   }
 
   @available(iOS 27.1, *)
