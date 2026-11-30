@@ -10,7 +10,6 @@ import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/pages/fullscreen_sc.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/slider_dialog.dart';
-import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/models/bottom_progress_behavior.dart';
 import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
@@ -349,17 +348,6 @@ List<SettingsModel> get playSettings => [
               }
             }
           : null,
-    ),
-  if (Platform.isIOS)
-    SwitchModel(
-      title: '应用内小窗播放',
-      subtitle: '离开正在播放的视频或直播页面后，以系统画中画继续播放',
-      leading: const Icon(Icons.picture_in_picture_alt_outlined),
-      setKey: SettingBoxKey.inAppPiP,
-      defaultVal: false,
-      onChanged: (enabled) {
-        if (!enabled) PlPlayerController.dismissInAppPip();
-      },
     ),
   // PiP on iOS only shows the video frames, without danmaku.
   if (Platform.isAndroid)

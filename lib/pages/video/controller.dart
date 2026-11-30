@@ -343,22 +343,6 @@ class VideoDetailController extends GetxController
     }
   }
 
-  void Function()? inAppPipProgressSaver() {
-    if (!isFileSource) return null;
-    final key = cid.value.toString();
-    final totalTime = entry.totalTimeMilli;
-    final progress = watchProgress;
-    final player = plPlayerController;
-    return () {
-      final position = player.positionInMilliseconds;
-      if (player.playerStatus.isCompleted) {
-        progress.put(key, totalTime);
-      } else if (position > 0) {
-        progress.put(key, position);
-      }
-    };
-  }
-
   void _initLocalSkipIfNeeded() {
     if (plPlayerController.enableBlock) {
       resetBlock();

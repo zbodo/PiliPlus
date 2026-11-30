@@ -803,9 +803,6 @@ abstract final class Pref {
   static bool get autoPiP =>
       _setting.get(SettingBoxKey.autoPiP, defaultValue: false);
 
-  static bool get inAppPiP =>
-      _setting.get(SettingBoxKey.inAppPiP, defaultValue: false);
-
   static bool get enableSponsorBlock =>
       _setting.get(SettingBoxKey.enableSponsorBlock, defaultValue: false);
 

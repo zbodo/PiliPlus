@@ -82,7 +82,7 @@ final class PipPlugin: NSObject, FlutterPlugin {
       if args["autoEnter"] as? Bool == true {
         session.autoEnter = true
       } else {
-        session.start(foreground: (args["foreground"] as? Bool) == true)
+        session.start()
       }
       result(nil)
     case "update":
@@ -249,7 +249,6 @@ private final class PipSession: NSObject {
   }
 
   func update(_ args: [String: Any]) {
-    NSLog("[PIPDBG] update isPlaying=%@ buffering=%@ speed=%f position=%@", String(describing: args["isPlaying"]), String(describing: args["isBuffering"]), (args["speed"] as? NSNumber)?.doubleValue ?? -1, String(describing: args["position"]))
     if let value = args["isPlaying"] as? Bool { isPlaying = value }
     if let value = args["isLive"] as? Bool { isLive = value }
     if let value = (args["duration"] as? NSNumber)?.int64Value {
@@ -264,19 +263,16 @@ private final class PipSession: NSObject {
         anchorTime: CMTime(value: position, timescale: 1000),
         immediateSourceTime: CMClockGetTime(CMClockGetHostTimeClock())
       )
-      NSLog("[PIPDBG] timebase rate=%f", (isPlaying && !isBuffering) ? speed : 0)
     }
     controller.invalidatePlaybackState()
   }
 
-  /// Enters PiP. When [foreground] is `false`, the app is left once PiP has
-  /// started, so that the video only plays in the PiP window, as on Android
-  /// where the whole activity becomes the window.
-  func start(foreground: Bool) {
-    NSLog("[PIPDBG] start foreground=%@ active=%@", String(describing: foreground), String(describing: controller.isPictureInPictureActive))
+  /// Enters PiP and then leaves the app, so that the video only plays in the
+  /// PiP window, as on Android where the whole activity becomes the window.
+  func start() {
     guard !controller.isPictureInPictureActive else { return }
     pendingStart = true
-    backgroundOnStart = !foreground
+    backgroundOnStart = true
     startIfPending()
     // Give up if PiP doesn't become possible shortly, so a stale request
     // doesn't start PiP unexpectedly later.
@@ -515,7 +511,6 @@ extension PipSession: AVPictureInPictureControllerDelegate {
       @escaping (Bool) -> Void
   ) {
     restoring = true
-    sendEvent("onRestore", nil)
     completionHandler(true)
   }
 
