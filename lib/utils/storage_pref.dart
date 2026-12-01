@@ -191,6 +191,12 @@ abstract final class Pref {
   static double get recommendCardWidth =>
       _setting.get(SettingBoxKey.recommendCardWidth, defaultValue: 240.0);
 
+  static double get videoSidePanelMinWidth =>
+      _setting.get(SettingBoxKey.videoSidePanelMinWidth, defaultValue: 340.0);
+
+  static double get videoSidePanelMaxWidth =>
+      _setting.get(SettingBoxKey.videoSidePanelMaxWidth, defaultValue: 425.0);
+
   static UpPanelPosition get upPanelPosition =>
       UpPanelPosition.values[_setting.get(
         SettingBoxKey.upPanelPosition,

@@ -175,6 +175,13 @@ List<SettingsModel> get styleSettings => [
         '当前: 主页${Pref.recommendCardWidth.toInt()}dp 其他${Pref.smallCardWidth.toInt()}dp，屏幕宽度:${MediaQuery.widthOf(Get.context!).toPrecision(2)}dp。宽度越小列数越多。',
     onTap: _showCardWidthDialog,
   ),
+  NormalModel(
+    leading: const Icon(Icons.view_sidebar_outlined),
+    title: '视频页侧栏宽度（dp）',
+    getSubtitle: () =>
+        '当前: 最小${Pref.videoSidePanelMinWidth.toInt()}dp 最大${Pref.videoSidePanelMaxWidth.toInt()}dp。横屏视频页右侧栏宽度范围，重启生效。',
+    onTap: _showVideoSidePanelDialog,
+  ),
   const SwitchModel(
     title: '播放页移除安全边距',
     leading: Icon(Icons.fit_screen_outlined),
@@ -733,6 +740,34 @@ Future<void> _showCardWidthDialog(
     await GStorage.setting.putAll({
       SettingBoxKey.recommendCardWidth: res.$1,
       SettingBoxKey.smallCardWidth: res.$2,
+    });
+    SmartDialog.showToast('重启生效');
+    setState();
+  }
+}
+
+Future<void> _showVideoSidePanelDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<(double, double)>(
+    context: context,
+    builder: (context) => DualSliderDialog(
+      title: const Text('视频页侧栏宽度（默认340~425dp）'),
+      value1: Pref.videoSidePanelMinWidth,
+      value2: Pref.videoSidePanelMaxWidth,
+      description1: const Text('最小宽度'),
+      description2: const Text('最大宽度'),
+      min: 240.0,
+      max: 500.0,
+      divisions: 26,
+      suffix: 'dp',
+    ),
+  );
+  if (res != null) {
+    await GStorage.setting.putAll({
+      SettingBoxKey.videoSidePanelMinWidth: res.$1,
+      SettingBoxKey.videoSidePanelMaxWidth: res.$2,
     });
     SmartDialog.showToast('重启生效');
     setState();
