@@ -29,8 +29,8 @@ env:
 
 jobs:
   adhoc:
-    # 最新 Xcode / iOS SDK 的 runner（与 Aidomiku 一致），用最新 SDK 链接才能拿到 iPhone Duo 的新屏幕行为
-    runs-on: xcode-27
+    # 与上游 ios.yml 相同的 GitHub 托管镜像。需要最新 Xcode / iOS SDK 时再换回 xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Checkout code
