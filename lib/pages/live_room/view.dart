@@ -771,10 +771,18 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   }
 
   Widget _buildBodyH(bool isFullScreen) {
-    double videoWidth =
-        clampDouble(maxHeight / maxWidth * 1.08, 0.56, 0.7) * maxWidth;
-    final rightWidth = min(400.0, maxWidth - videoWidth - padding.horizontal);
-    videoWidth = maxWidth - rightWidth - padding.horizontal;
+    // 先把屏宽扣掉左右安全区，后续都以这个"可用屏宽"为基准计算，和视频详情页一致。
+    final contentWidth = maxWidth - padding.horizontal;
+    final videoRatioWidth =
+        clampDouble(maxHeight / contentWidth * 1.08, 0.56, 0.7) * contentWidth;
+    var rightWidth = contentWidth - videoRatioWidth;
+    if (contentWidth >= 560) {
+      // 侧栏宽度限制在视频详情页同一处设置的范围内（默认 340~425pt）。
+      final minSide = Pref.videoSidePanelMinWidth;
+      final maxSide = max(Pref.videoSidePanelMaxWidth, minSide);
+      rightWidth = clampDouble(rightWidth, minSide, maxSide);
+    }
+    final videoWidth = contentWidth - rightWidth;
     final videoHeight = maxHeight - padding.top - kToolbarHeight;
     final width = isFullScreen ? maxWidth : videoWidth;
     final height = isFullScreen
