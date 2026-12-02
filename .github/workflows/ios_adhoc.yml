@@ -1,11 +1,12 @@
 name: Build and deploy AdHoc ipa (iOS)
 
-# main 每有新提交就构建并上传；也可推 tag 或手动触发。不要加 pull_request 触发器，否则外部 PR 可能读到 secrets。
-# 构建号 = 提交数（version.sh），所以每个提交的构建号都不同；同一提交被 tag 再触发一次，只会替换同 version+build 的那一个构建。
+# main 和 main_for_duo 每有新提交就构建并上传；也可推 tag 或手动触发。不要加 pull_request 触发器，否则外部 PR 可能读到 secrets。
+# 工作流不改应用包名：包名取各分支工程里的 PRODUCT_BUNDLE_IDENTIFIER，版本取各分支 pubspec.yaml 的版本号。
+# 构建号 = 该分支的提交数（version.sh），所以每个提交的构建号都不同；同一提交被 tag 再触发一次，只会替换同 version+build 的那一个构建。
 # 不想为某次提交构建：提交信息里写 [skip ci]。
 on:
   push:
-    branches: [main]
+    branches: [main, main_for_duo]
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -14,16 +15,16 @@ on:
         type: boolean
         default: true
 
+# 按分支分组：同一分支的构建排队，不同分支互不顶替（同组里排队中的旧任务会被新任务取消）。
 concurrency:
-  group: adhoc
+  group: adhoc-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 env:
-  # 必须匹配通配符描述文件 8T6HQWVW59.com.xu.*
-  BUNDLE_ID: com.xu.piliplus
+  # 描述文件是通配符 8T6HQWVW59.com.xu.*，所以工程里的包名必须以 com.xu. 开头；具体包名由 Read bundle id 步骤从工程读出
   TEAM_ID: 8T6HQWVW59
   PROFILE_NAME: Xu AdHoc
 
@@ -84,11 +85,16 @@ jobs:
           rm -f "$RUNNER_TEMP/p.mobileprovision"
           security find-identity -v -p codesigning "$KC"
 
-      - name: Set bundle id
-        # 原工程是 com.example.piliplus，换成能匹配通配符描述文件的 id
+      - name: Read bundle id
+        # 只读取，不修改工程。包名必须唯一且能匹配通配符描述文件，否则在构建前就失败。
         run: |
-          sed -i '' "s/com\.example\.piliplus/$BUNDLE_ID/g" ios/Runner.xcodeproj/project.pbxproj
-          grep -c "$BUNDLE_ID" ios/Runner.xcodeproj/project.pbxproj
+          set -euo pipefail
+          ids=$(grep -o 'PRODUCT_BUNDLE_IDENTIFIER = [^;]*' ios/Runner.xcodeproj/project.pbxproj \
+            | sed 's/.*= //' | grep -v '\.RunnerTests$' | sort -u)
+          echo "pbxproj bundle ids: $ids"
+          [ "$(printf '%s\n' "$ids" | wc -l | tr -d ' ')" = 1 ] || { echo "工程里的 bundle id 不唯一"; exit 1; }
+          [[ "$ids" =~ ^com\.xu\.[A-Za-z0-9.-]+$ ]] || { echo "bundle id 必须以 com.xu. 开头才能匹配描述文件"; exit 1; }
+          echo "BUNDLE_ID=$ids" >> "$GITHUB_ENV"
 
       - name: Build xcarchive (unsigned)
         # 先不签名出 archive，签名在 export 阶段用 Ad Hoc 描述文件完成。
@@ -101,6 +107,8 @@ jobs:
           set -euo pipefail
           sed -e "s/__TEAM__/$TEAM_ID/" -e "s/__BUNDLE__/$BUNDLE_ID/" -e "s/__PROFILE__/$PROFILE_NAME/" \
             .github/adhoc/ExportOptions.plist.tpl > build/ExportOptions.plist
+          archived=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleIdentifier' build/ios/archive/Runner.xcarchive/Info.plist)
+          [ "$archived" = "$BUNDLE_ID" ] || { echo "archive 的包名 $archived 与工程读到的 $BUNDLE_ID 不一致"; exit 1; }
           xcodebuild -exportArchive -archivePath build/ios/archive/Runner.xcarchive \
             -exportOptionsPlist build/ExportOptions.plist -exportPath build/ipa
           ls build/ipa/*.ipa
