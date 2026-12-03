@@ -612,6 +612,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     _orientation = param.orientation;
     if (Platform.isIOS && !visible) return;
     if (controlsLock.value) return;
+    // 「不改变当前方向」：不根据设备方向去锁定应用方向，交给系统自动旋转
+    if (mode == .none) return;
     final orientation = param.orientation;
     final isFullScreen = this.isFullScreen.value;
     if (checkIsAutoRotate &&
@@ -638,13 +640,13 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         if (!horizontalScreen && !isFullScreen) {
           triggerFullScreen(orientation: orientation, isManualFS: false);
         } else {
-          landscapeLeftMode();
+          _landscapeMode(orientation);
         }
       case .landscapeRight:
         if (!horizontalScreen && !isFullScreen) {
           triggerFullScreen(orientation: orientation, isManualFS: false);
         } else {
-          landscapeRightMode();
+          _landscapeMode(orientation);
         }
     }
   }
@@ -1461,11 +1463,20 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final horizontalScreen = Pref.horizontalScreen;
   late final removeSafeArea = Pref.removeSafeArea;
 
+  /// 全屏横屏。iOS 不锁定单个方向：外屏全屏后展开到内屏，单方向锁定会让界面
+  /// 卡在该方向，且之后所有程序改方向的请求都被系统拒绝。
+  Future<void>? _landscapeMode(DeviceOrientation? orientation) {
+    if (Platform.isIOS) return landscapeMode();
+    return orientation == .landscapeLeft
+        ? landscapeLeftMode()
+        : landscapeRightMode();
+  }
+
   Future<void>? changeOrientation({
     required bool isVertical,
     DeviceOrientation? orientation,
   }) {
-    if (orientation == null && (mode == .none || mode == .gravity)) {
+    if (mode == .none || (orientation == null && mode == .gravity)) {
       return null;
     }
     if (orientation == null &&
@@ -1483,11 +1494,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
           return landscapeLeftMode();
         }
       } else {
-        if (orientation == .landscapeLeft) {
-          return landscapeLeftMode();
-        } else {
-          return landscapeRightMode();
-        }
+        return _landscapeMode(orientation);
       }
     }
   }
@@ -1627,6 +1634,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   bool get isCloseAll => _isCloseAll;
 
   Future<void>? resetScreenRotation() {
+    // 「不改变当前方向」：全屏期间没有锁定过方向，退出时也不下发任何方向设置
+    if (mode == .none) return null;
     if (horizontalScreen) {
       return fullMode();
     } else {

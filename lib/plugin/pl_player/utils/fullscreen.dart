@@ -49,6 +49,13 @@ Future<void>? landscapeRightMode() {
   return _setPreferredOrientations(const [.landscapeRight]);
 }
 
+// 同时允许两个横屏方向，由系统按重力在两者间切换。
+// iPhone Duo 外屏全屏时若只锁定其中一个，展开到内屏后系统只能停在这个方向，
+// 之后程序改方向的请求都会被拒绝（UISceneErrorDomain 101），界面不再跟随重力。
+Future<void>? landscapeMode() {
+  return _setPreferredOrientations(const [.landscapeLeft, .landscapeRight]);
+}
+
 Future<void>? fullMode() {
   return _setPreferredOrientations(
     const [.portraitUp, .portraitDown, .landscapeLeft, .landscapeRight],
