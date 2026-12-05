@@ -68,13 +68,19 @@ void main() {
     queue.close();
   });
 
-  test('duplicate id is translated once', () async {
-    final fake = FakeTranslator((text) async => text);
+  test('pending item with same id is replaced by the latest text', () async {
+    final gate = Completer<void>();
+    final fake = FakeTranslator((text) async {
+      if (text == 'a') await gate.future;
+      return text;
+    });
     final queue = CaptionTranslationQueue(fake, target: 'en')
       ..enqueue(1, 'a')
-      ..enqueue(1, 'a2');
+      ..enqueue(2, 'b')
+      ..enqueue(2, 'b2');
+    gate.complete();
     await Future<void>.delayed(const Duration(milliseconds: 30));
-    expect(fake.calls, ['a']);
+    expect(fake.calls, ['a', 'b2']);
     queue.close();
   });
 

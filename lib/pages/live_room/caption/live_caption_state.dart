@@ -79,3 +79,37 @@ List<String> captionTexts(CaptionLine line, CaptionDisplayMode mode) {
     CaptionDisplayMode.bilingual => [line.text, ?translation],
   };
 }
+
+final RegExp _cjk = RegExp(r'[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]');
+
+String joinCaptionText(Iterable<String> parts) {
+  final buffer = StringBuffer();
+  for (final part in parts) {
+    if (part.isEmpty) continue;
+    if (buffer.isNotEmpty) {
+      final text = buffer.toString();
+      final cjkBoundary =
+          _cjk.hasMatch(text[text.length - 1]) || _cjk.hasMatch(part[0]);
+      if (!cjkBoundary) buffer.write(' ');
+    }
+    buffer.write(part);
+  }
+  return buffer.toString();
+}
+
+List<String> captionStreams(
+  List<CaptionLine> lines,
+  CaptionDisplayMode mode,
+) {
+  final original = joinCaptionText(lines.map((line) => line.text));
+  final translated = joinCaptionText(
+    lines.map((line) => line.translation ?? ''),
+  );
+  return switch (mode) {
+    CaptionDisplayMode.original => [original],
+    CaptionDisplayMode.translated => [
+      translated.isEmpty ? original : translated,
+    ],
+    CaptionDisplayMode.bilingual => [original, if (translated.isNotEmpty) translated],
+  };
+}

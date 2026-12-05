@@ -35,7 +35,7 @@ final class AnalyzerRecognizer: CaptionRecognizer {
     let transcriber = SpeechTranscriber(
       locale: supported,
       transcriptionOptions: [],
-      reportingOptions: [.volatileResults],
+      reportingOptions: [.volatileResults, .fastResults],
       attributeOptions: []
     )
     if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {

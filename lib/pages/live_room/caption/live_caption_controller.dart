@@ -20,6 +20,8 @@ class LiveCaptionController extends GetxController {
   StreamSubscription<({int id, String text})>? _translationSub;
   CaptionTranslationQueue? _queue;
   Timer? _expireTimer;
+  final Map<int, int> _lastTranslateMs = {};
+  static const int _draftTranslateIntervalMs = 700;
 
   CaptionDisplayMode get mode =>
       CaptionDisplayMode.values[Pref.liveCaptionMode.clamp(0, 2)];
@@ -33,6 +35,7 @@ class LiveCaptionController extends GetxController {
     starting.value = true;
     try {
       state.clear();
+      _lastTranslateMs.clear();
       if (Pref.liveCaptionTranslate) {
         final queue = _queue = CaptionTranslationQueue(
           createIndexTranslateTranslator(),
@@ -89,7 +92,18 @@ class LiveCaptionController extends GetxController {
     final event = CaptionEvent.fromMap(map);
     final line = state.apply(event);
     if (line == null) return;
-    if (line.isFinal) _queue?.enqueue(line.id, line.text);
+    final queue = _queue;
+    if (queue != null) {
+      final now = event.ts;
+      final last = _lastTranslateMs[line.id] ?? 0;
+      if (line.isFinal) {
+        _lastTranslateMs.remove(line.id);
+        queue.enqueue(line.id, line.text);
+      } else if (now - last >= _draftTranslateIntervalMs) {
+        _lastTranslateMs[line.id] = now;
+        queue.enqueue(line.id, line.text);
+      }
+    }
     revision.value++;
   }
 

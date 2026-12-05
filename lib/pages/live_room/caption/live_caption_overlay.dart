@@ -6,6 +6,30 @@ import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart'
     show SubtitleViewConfiguration;
 
+String tailLines(
+  String text,
+  TextStyle style,
+  double maxWidth,
+  int maxLines,
+) {
+  if (text.isEmpty || maxWidth <= 0) return text;
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+  )..layout(maxWidth: maxWidth);
+  final metrics = painter.computeLineMetrics();
+  if (metrics.length <= maxLines) {
+    painter.dispose();
+    return text;
+  }
+  final line = metrics[metrics.length - maxLines];
+  final offset = painter
+      .getPositionForOffset(Offset(0, line.baseline - line.ascent + 1))
+      .offset;
+  painter.dispose();
+  return text.substring(offset.clamp(0, text.length)).trimLeft();
+}
+
 class LiveCaptionOverlay extends StatelessWidget {
   const LiveCaptionOverlay({
     super.key,
@@ -25,14 +49,22 @@ class LiveCaptionOverlay extends StatelessWidget {
         final lines = controller.state.lines;
         if (lines.isEmpty) return const SizedBox.shrink();
         final config = plPlayerController.subtitleConfig.value;
-        final mode = controller.mode;
-        final texts = [for (final line in lines) ...captionTexts(line, mode)];
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: config.padding,
-            child: _CaptionText(texts: texts, config: config),
-          ),
+        final streams = captionStreams(lines, controller.mode);
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth - config.padding.horizontal;
+            final texts = [
+              for (final stream in streams)
+                tailLines(stream, config.style, width, 2),
+            ];
+            return Align(
+              alignment: Alignment.bottomCenter,
+              child: Padding(
+                padding: config.padding,
+                child: _CaptionText(texts: texts, config: config),
+              ),
+            );
+          },
         );
       }),
     );

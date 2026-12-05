@@ -7,6 +7,7 @@ CaptionEvent event(int id, String text, {bool isFinal = false, int ts = 0}) =>
 
 void main() {
   displayModeTests();
+  streamTests();
   test('draft with same id overwrites text', () {
     final state = LiveCaptionState()
       ..apply(event(1, '你'))
@@ -53,6 +54,38 @@ void main() {
       ..setTranslation(9, 'X');
     expect(state.lines[0].translation, 'A');
     expect(state.lines[1].translation, isNull);
+  });
+}
+
+void streamTests() {
+  group('captionStreams', () {
+    CaptionLine line(int id, String text, [String? translation]) =>
+        CaptionLine(id: id, text: text, isFinal: true, ts: 0)
+          ..translation = translation;
+
+    test('joins english with spaces and chinese without', () {
+      expect(
+        captionStreams([line(1, 'hello'), line(2, 'world')],
+            CaptionDisplayMode.original),
+        ['hello world'],
+      );
+      expect(
+        captionStreams([line(1, '你好'), line(2, '世界')],
+            CaptionDisplayMode.original),
+        ['你好世界'],
+      );
+    });
+    test('bilingual adds a translation stream once any translation exists', () {
+      expect(
+        captionStreams([line(1, '你好', 'Hello'), line(2, '世界')],
+            CaptionDisplayMode.bilingual),
+        ['你好世界', 'Hello'],
+      );
+      expect(
+        captionStreams([line(1, '你好')], CaptionDisplayMode.bilingual),
+        ['你好'],
+      );
+    });
   });
 }
 

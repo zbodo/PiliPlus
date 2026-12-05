@@ -17,7 +17,6 @@ class CaptionTranslationQueue {
   final Duration timeout;
 
   final Queue<({int id, String text})> _pending = Queue();
-  final Set<int> _seen = {};
   final StreamController<({int id, String text})> _results =
       StreamController.broadcast();
   bool _running = false;
@@ -26,7 +25,8 @@ class CaptionTranslationQueue {
   Stream<({int id, String text})> get results => _results.stream;
 
   void enqueue(int id, String text) {
-    if (_closed || !_seen.add(id)) return;
+    if (_closed) return;
+    _pending.removeWhere((item) => item.id == id);
     _pending.add((id: id, text: text));
     if (!_running) _drain();
   }
