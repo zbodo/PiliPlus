@@ -83,6 +83,17 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
                   );
                 },
               ),
+            if (Platform.isIOS)
+              ComBtn(
+                height: 30,
+                tooltip: '字幕设置',
+                icon: const Icon(
+                  size: 18,
+                  Icons.text_fields,
+                  color: Colors.white,
+                ),
+                onTap: showSetSubtitle,
+              ),
             ComBtn(
               height: 30,
               tooltip: '屏蔽',
