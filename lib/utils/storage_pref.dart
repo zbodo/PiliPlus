@@ -386,6 +386,18 @@ abstract final class Pref {
   static double get subtitleFontScale =>
       _setting.get(SettingBoxKey.subtitleFontScale, defaultValue: 1.0);
 
+  static String get liveCaptionLocale =>
+      _setting.get(SettingBoxKey.liveCaptionLocale, defaultValue: 'zh-CN');
+
+  static bool get liveCaptionTranslate =>
+      _setting.get(SettingBoxKey.liveCaptionTranslate, defaultValue: false);
+
+  static String get liveCaptionTarget =>
+      _setting.get(SettingBoxKey.liveCaptionTarget, defaultValue: 'English');
+
+  static int get liveCaptionMode =>
+      _setting.get(SettingBoxKey.liveCaptionMode, defaultValue: 2);
+
   static double get subtitleFontScaleFS =>
       _setting.get(SettingBoxKey.subtitleFontScaleFS, defaultValue: 1.5);
 

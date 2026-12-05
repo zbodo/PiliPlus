@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:PiliPlus/common/widgets/custom_icon.dart';
 import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
@@ -63,6 +65,24 @@ class _BottomControlState extends State<BottomControl> with HeaderMixin {
               onTap: widget.onRefresh,
             ),
             const Spacer(),
+            if (Platform.isIOS)
+              Obx(
+                () {
+                  final enabled = liveRoomCtr.captionController.enabled.value;
+                  return ComBtn(
+                    height: 30,
+                    tooltip: "${enabled ? '关闭' : '开启'}实时字幕",
+                    icon: Icon(
+                      size: 18,
+                      enabled
+                          ? Icons.closed_caption
+                          : Icons.closed_caption_outlined,
+                      color: Colors.white,
+                    ),
+                    onTap: liveRoomCtr.captionController.toggle,
+                  );
+                },
+              ),
             ComBtn(
               height: 30,
               tooltip: '屏蔽',

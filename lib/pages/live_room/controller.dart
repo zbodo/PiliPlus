@@ -25,6 +25,7 @@ import 'package:PiliPlus/models_new/live/live_trace/data.dart';
 import 'package:PiliPlus/pages/common/publish/publish_route.dart';
 import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/fans_medal/controller.dart';
+import 'package:PiliPlus/pages/live_room/caption/live_caption_controller.dart';
 import 'package:PiliPlus/pages/live_room/send_danmaku/view.dart';
 import 'package:PiliPlus/pages/video/widgets/header_control.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
@@ -95,6 +96,7 @@ class LiveRoomController extends GetxController
   int roomId = Get.arguments;
   @override
   final plPlayerController = PlPlayerController.getInstance(isLive: true);
+  final LiveCaptionController captionController = LiveCaptionController();
 
   void startService({bool startDM = true}) {
     _startLiveTimeTimer();
@@ -287,6 +289,7 @@ class LiveRoomController extends GetxController
 
   @override
   void onClose() {
+    captionController.onClose();
     stopService();
     super.onClose();
   }

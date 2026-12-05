@@ -68,6 +68,70 @@ List<SettingsModel> get playSettings => [
         '当前:「${Pref.superResolutionType.label}」\n默认设置对番剧生效, 其他视频默认关闭\n超分辨率需要启用硬件解码, 若启用硬件解码后仍然不生效, 尝试切换硬件解码器为 auto-copy',
     onTap: _showSuperResolutionDialog,
   ),
+  if (Platform.isIOS) ...[
+    NormalModel(
+      title: '直播字幕识别语言',
+      leading: const Icon(Icons.closed_caption_outlined),
+      getSubtitle: () => '当前: ${Pref.liveCaptionLocale}(端侧识别,需在直播间手动开启字幕)',
+      onTap: (context, setState) => _showCaptionSelect(
+        context,
+        setState,
+        title: '直播字幕识别语言',
+        key: SettingBoxKey.liveCaptionLocale,
+        value: Pref.liveCaptionLocale,
+        values: const [
+          ('zh-CN', '中文(普通话)'),
+          ('en-US', 'English'),
+          ('ja-JP', '日本語'),
+          ('ko-KR', '한국어'),
+        ],
+      ),
+    ),
+    const SwitchModel(
+      title: '直播字幕翻译',
+      subtitle: '使用 Index-Translate 翻译定稿字幕',
+      leading: Icon(Icons.translate),
+      setKey: SettingBoxKey.liveCaptionTranslate,
+      defaultVal: false,
+    ),
+    NormalModel(
+      title: '直播字幕翻译目标语言',
+      leading: const Icon(Icons.language),
+      getSubtitle: () => '当前: ${Pref.liveCaptionTarget}',
+      onTap: (context, setState) => _showCaptionSelect(
+        context,
+        setState,
+        title: '直播字幕翻译目标语言',
+        key: SettingBoxKey.liveCaptionTarget,
+        value: Pref.liveCaptionTarget,
+        values: const [
+          ('English', 'English'),
+          ('Simplified Chinese', '简体中文'),
+          ('Japanese', '日本語'),
+          ('Korean', '한국어'),
+        ],
+      ),
+    ),
+    NormalModel(
+      title: '直播字幕显示模式',
+      leading: const Icon(Icons.subtitles_outlined),
+      getSubtitle: () => const ['原文', '译文', '双语'][Pref.liveCaptionMode],
+      onTap: (context, setState) async {
+        final res = await showDialog<int>(
+          context: context,
+          builder: (context) => SelectDialog<int>(
+            title: '直播字幕显示模式',
+            value: Pref.liveCaptionMode,
+            values: const [(0, '原文'), (1, '译文'), (2, '双语')],
+          ),
+        );
+        if (res != null) {
+          await GStorage.setting.put(SettingBoxKey.liveCaptionMode, res);
+          setState();
+        }
+      },
+    ),
+  ],
   const SwitchModel(
     title: '自动播放',
     subtitle: '进入详情页自动播放',
@@ -657,5 +721,24 @@ Future<void> audioNormalization(
       }
       setState();
     }
+  }
+}
+
+Future<void> _showCaptionSelect(
+  BuildContext context,
+  VoidCallback setState, {
+  required String title,
+  required String key,
+  required String value,
+  required List<(String, String)> values,
+}) async {
+  final res = await showDialog<String>(
+    context: context,
+    builder: (context) =>
+        SelectDialog<String>(title: title, value: value, values: values),
+  );
+  if (res != null) {
+    await GStorage.setting.put(key, res);
+    setState();
   }
 }

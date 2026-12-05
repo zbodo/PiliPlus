@@ -192,7 +192,11 @@ abstract final class SettingBoxKey {
       subtitleStrokeWidth = 'subtitleStrokeWidth',
       subtitleFontScale = 'subtitleFontScale',
       subtitleFontScaleFS = 'subtitleFontScaleFS',
-      subtitleFontWeight = 'subtitleFontWeight';
+      subtitleFontWeight = 'subtitleFontWeight',
+      liveCaptionLocale = 'liveCaptionLocale',
+      liveCaptionTranslate = 'liveCaptionTranslate',
+      liveCaptionTarget = 'liveCaptionTarget',
+      liveCaptionMode = 'liveCaptionMode';
 
   static const String webdavUri = 'webdavUri',
       webdavUsername = 'webdavUsername',

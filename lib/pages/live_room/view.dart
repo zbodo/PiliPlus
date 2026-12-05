@@ -24,6 +24,7 @@ import 'package:PiliPlus/pages/danmaku/danmaku_model.dart';
 import 'package:PiliPlus/pages/fans_medal/controller.dart';
 import 'package:PiliPlus/pages/fans_medal/medal_setting_mixin.dart';
 import 'package:PiliPlus/pages/live_emote/controller.dart';
+import 'package:PiliPlus/pages/live_room/caption/live_caption_overlay.dart';
 import 'package:PiliPlus/pages/live_room/contribution_rank/controller.dart';
 import 'package:PiliPlus/pages/live_room/contribution_rank/view.dart';
 import 'package:PiliPlus/pages/live_room/controller.dart';
@@ -324,15 +325,24 @@ class _LiveRoomPageState extends State<LiveRoomPage>
               liveRoomCtr: liveController,
               onRefresh: liveController.queryLiveUrl,
             ),
-            danmuWidget: !needDm
-                ? null
-                : LiveDanmaku(
+            danmuWidget: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (Platform.isIOS)
+                  LiveCaptionOverlay(
+                    controller: liveController.captionController,
+                    plPlayerController: plPlayerController,
+                  ),
+                if (needDm)
+                  LiveDanmaku(
                     liveRoomController: liveController,
                     plPlayerController: plPlayerController,
                     isFullScreen: isFullScreen,
                     isPipMode: plPlayerController.isDesktopPip || isPipMode,
                     size: Size(width, height),
                   ),
+              ],
+            ),
           );
         }
         return const SizedBox.shrink();
